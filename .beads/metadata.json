@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "server",
+  "dolt_database": "marbles",
+  "project_id": "87765d33-0863-40fd-9d81-224b83dee886"
+}
