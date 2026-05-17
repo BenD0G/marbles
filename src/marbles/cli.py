@@ -33,10 +33,13 @@ def _register_commands(subparsers: argparse._SubParsersAction) -> None:
         close,
         create,
         dep,
+        escalation,
+        improvement,
         init,
         list_cmd,
         ready,
         reopen,
+        search,
         show,
         status,
         update,
@@ -53,6 +56,9 @@ def _register_commands(subparsers: argparse._SubParsersAction) -> None:
     claim.register(subparsers)
     dep.register(subparsers)
     ready.register(subparsers)
+    search.register(subparsers)
+    improvement.register(subparsers)
+    escalation.register(subparsers)
 
 
 def main(argv: list[str] | None = None) -> int:

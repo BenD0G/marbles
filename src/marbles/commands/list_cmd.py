@@ -6,7 +6,7 @@ import argparse
 import sys
 
 from marbles import config, db, output
-from marbles.ids import format_marble_id
+from marbles.ids import format_escalation_id, format_marble_id
 
 _STATUS_CHOICES = ("open", "in_progress", "closed", "all")
 
@@ -33,9 +33,20 @@ def run(args: argparse.Namespace) -> int:
 
     conn = db.connect()
     try:
+        escalation_rows = conn.execute(
+            "SELECT rowid, description FROM escalations "
+            "WHERE project = ? AND status = 'open' ORDER BY rowid",
+            (project,),
+        ).fetchall()
         rows = _fetch_marbles(conn, project, args.status)
     finally:
         conn.close()
+
+    if escalation_rows:
+        print("Open escalations:")
+        for r in escalation_rows:
+            print(f"  {format_escalation_id(r['rowid'])}: {r['description']}")
+        print()
 
     marbles = [
         {
