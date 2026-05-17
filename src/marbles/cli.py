@@ -28,8 +28,13 @@ def build_parser() -> argparse.ArgumentParser:
 
 def _register_commands(subparsers: argparse._SubParsersAction) -> None:
     """Wire up every subcommand. Subsequent beads append to this function."""
-    # Subcommands are added by later beads.
-    return None
+    from marbles.commands import create as create_cmd
+    from marbles.commands import init as init_cmd
+    from marbles.commands import status as status_cmd
+
+    init_cmd.register(subparsers)
+    status_cmd.register(subparsers)
+    create_cmd.register(subparsers)
 
 
 def main(argv: list[str] | None = None) -> int:

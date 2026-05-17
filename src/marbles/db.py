@@ -18,6 +18,11 @@ SCHEMA_VERSION = 1
 
 MIGRATIONS: dict[int, str] = {
     1: """
+    CREATE TABLE projects (
+        name       TEXT PRIMARY KEY,
+        created_at TEXT NOT NULL
+    );
+
     CREATE TABLE marbles (
         rowid       INTEGER PRIMARY KEY AUTOINCREMENT,
         project     TEXT NOT NULL,

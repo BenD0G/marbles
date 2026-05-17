@@ -122,7 +122,7 @@ class TestConnect(MarblesTestCase):
             tables = {row["name"] for row in rows}
         finally:
             conn.close()
-        for expected in ("marbles", "deps", "improvements", "escalations"):
+        for expected in ("projects", "marbles", "deps", "improvements", "escalations"):
             self.assertIn(expected, tables)
 
     def test_idempotent_second_connect(self) -> None:

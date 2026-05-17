@@ -103,6 +103,10 @@ CREATE INDEX idx_marbles_project_status ON marbles (project, status);
 **External ID:** `<project>-<local_id>`, e.g. `marbles-1`, `seventh-chronicle-42`.
 This is what agents read, write, and pass to the CLI.
 
+**Project registration:** every project is recorded in a `projects` table
+(`name PRIMARY KEY`, `created_at`) at `marbles init` time, so name uniqueness
+holds even for projects with zero marbles yet.
+
 **`filepaths`:** JSON array of plain strings. No validation against the
 filesystem, no line ranges. Examples: `["src/auth.py", "tests/test_auth.py"]`.
 Enables `marbles grep <substring>` to find every marble touching a file.
