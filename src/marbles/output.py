@@ -28,8 +28,6 @@ def render_marble(
     parts.append("")
     parts.append(_text_block("Description", marble.get("description") or ""))
     parts.append("")
-    parts.append(_list_block("Filepaths", marble.get("filepaths") or ()))
-    parts.append("")
     parts.append(_list_block("Blocked by", blocked_by))
     parts.append(_list_block("Blocks", blocks))
 

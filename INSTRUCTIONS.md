@@ -58,16 +58,6 @@ It should instead [desired behavior] using [specific classes/methods] ([their pa
 [Constraints: interfaces not to change, patterns to follow, etc.]
 ```
 
-Use `--filepath` flags on `create` to attach paths the marble touches, so
-they're queryable later with `marbles filepaths-grep`:
-
-```bash
-marbles create "Replace legacy_tokenize with Tokenizer" \
-    --description="DefaultParser (src/parser/default.py) ..." \
-    --filepath src/parser/default.py \
-    --filepath src/parser/tokenizer.py
-```
-
 To express ordering between marbles, set blockers inline at create time:
 
 ```bash

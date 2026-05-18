@@ -1,9 +1,8 @@
-"""`marbles update <id>` — change a marble's title/description/filepaths."""
+"""`marbles update <id>` — change a marble's title or description."""
 
 from __future__ import annotations
 
 import argparse
-import json
 from datetime import datetime, timezone
 
 from marbles import db, output
@@ -17,18 +16,11 @@ from marbles.commands._resolve import (
 def register(subparsers: argparse._SubParsersAction) -> None:
     parser = subparsers.add_parser(
         "update",
-        help="Update a marble's title, description, or filepaths",
+        help="Update a marble's title or description",
     )
     parser.add_argument("id", help="Marble ID, e.g. marbles-3")
     parser.add_argument("--title")
     parser.add_argument("--description")
-    parser.add_argument(
-        "--filepath",
-        action="append",
-        default=None,
-        metavar="PATH",
-        help="REPLACES the filepaths list (repeat for multiple).",
-    )
     parser.set_defaults(func=run)
 
 
@@ -40,10 +32,8 @@ def run(args: argparse.Namespace) -> int:
     if local_id is None:
         return 1
 
-    if args.title is None and args.description is None and args.filepath is None:
-        return fail(
-            "nothing to update (pass --title, --description, or --filepath)"
-        )
+    if args.title is None and args.description is None:
+        return fail("nothing to update (pass --title or --description)")
 
     sets: list[str] = []
     params: list = []
@@ -55,9 +45,6 @@ def run(args: argparse.Namespace) -> int:
     if args.description is not None:
         sets.append("description = ?")
         params.append(args.description)
-    if args.filepath is not None:
-        sets.append("filepaths = ?")
-        params.append(json.dumps(args.filepath))
 
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     sets.append("updated_at = ?")

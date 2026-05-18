@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 
 from marbles import config, db, output
@@ -40,7 +39,7 @@ def run(args: argparse.Namespace) -> int:
     conn = db.connect()
     try:
         row = conn.execute(
-            "SELECT rowid, title, description, filepaths, status, "
+            "SELECT rowid, title, description, status, "
             "created_at, updated_at, closed_at "
             "FROM marbles WHERE project = ? AND local_id = ?",
             (project, local_id),
@@ -52,7 +51,6 @@ def run(args: argparse.Namespace) -> int:
             "id": format_marble_id(project, local_id),
             "title": row["title"],
             "description": row["description"],
-            "filepaths": json.loads(row["filepaths"]),
             "status": row["status"],
             "created_at": row["created_at"],
             "updated_at": row["updated_at"],

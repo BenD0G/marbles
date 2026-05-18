@@ -184,10 +184,10 @@ If the resolution matters, edit the description before closing.
 
 | Command | Purpose |
 |---|---|
-| `marbles create <title> [--description ...] [--filepath PATH ...] [--blocked-by <id> ...]` | Create a marble. `--filepath` and `--blocked-by` can be repeated. Validates blockers before any write. |
+| `marbles create <title> [--description ...] [--blocked-by <id> ...]` | Create a marble. `--blocked-by` can be repeated. Validates blockers before any write. |
 | `marbles show <id>` | Full single-record view: fields + deps in both directions + linked open improvements/escalations. |
 | `marbles list [--status {open,in_progress,closed,all}]` | Default shows `open` + `in_progress`. Open escalations are listed above the marble table when any exist. |
-| `marbles update <id> [--title ...] [--description ...] [--filepath PATH ...]` | Change specific fields. `--filepath` **replaces** the entire list. |
+| `marbles update <id> [--title ...] [--description ...]` | Change specific fields. |
 | `marbles close <id> [<id> ...]` | Bulk close. Atomic — if any id is invalid or already closed, no writes happen. |
 | `marbles reopen <id>` | Closed → open. Errors on non-closed marbles. |
 | `marbles claim <id>` | Atomic `open` → `in_progress`. |
@@ -206,7 +206,6 @@ If the resolution matters, edit the description before closing.
 | Command | Purpose |
 |---|---|
 | `marbles search <query>` | Case-insensitive substring match on title + description. |
-| `marbles filepaths-grep <substring>` | Substring match on the marble's filepaths. |
 
 ### Improvements
 
@@ -242,9 +241,6 @@ demo-1 [in_progress] Build the CLI
 
 Description:
   Main feature work
-
-Filepaths:
-  src/cli.py
 
 Blocked by: (none)
 Blocks:

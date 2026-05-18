@@ -21,27 +21,20 @@ class TestShowBasic(ShowTestBase):
         self.assertEqual(exit_code, 0)
         self.assertIn("demo-1 [open] First marble", stdout)
 
-    def test_shows_description_and_filepaths(self) -> None:
+    def test_shows_description(self) -> None:
         self.run_cli(
             "create",
             "T",
             "--description",
             "Long body",
-            "--filepath",
-            "a.py",
-            "--filepath",
-            "b.py",
         )
         _, stdout, _ = self.run_cli("show", "demo-1")
         self.assertIn("Long body", stdout)
-        self.assertIn("a.py", stdout)
-        self.assertIn("b.py", stdout)
 
     def test_shows_empty_description_as_none(self) -> None:
         self.run_cli("create", "T")
         _, stdout, _ = self.run_cli("show", "demo-1")
         self.assertIn("Description: (none)", stdout)
-        self.assertIn("Filepaths: (none)", stdout)
         self.assertIn("Blocked by: (none)", stdout)
         self.assertIn("Blocks: (none)", stdout)
 

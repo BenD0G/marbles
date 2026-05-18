@@ -291,7 +291,7 @@ class TestMigrationV2(MarblesTestCase):
         self.assertEqual(val, 10)
 
     def test_migration_idempotent(self) -> None:
-        from marbles.db import connect
+        from marbles.db import SCHEMA_VERSION, connect
 
         self._seed_v1({"a": 3})
         connect().close()
@@ -309,7 +309,65 @@ class TestMigrationV2(MarblesTestCase):
         finally:
             conn.close()
         self.assertEqual(val, 4)
-        self.assertEqual(version, 2)
+        self.assertEqual(version, SCHEMA_VERSION)
+
+
+class TestMigrationV3(MarblesTestCase):
+    """Schema v3 drops the `filepaths` column from the marbles table."""
+
+    def test_filepaths_column_removed_on_fresh_db(self) -> None:
+        from marbles.db import connect
+
+        conn = connect()
+        try:
+            cols = {
+                row["name"]
+                for row in conn.execute("PRAGMA table_info(marbles)")
+            }
+        finally:
+            conn.close()
+        self.assertNotIn("filepaths", cols)
+
+    def test_v2_db_migrates_filepaths_away(self) -> None:
+        """A DB sitting at v2 with rows containing filepaths gets migrated."""
+        import sqlite3 as _sqlite
+
+        from marbles.db import MIGRATIONS, connect
+
+        conn = _sqlite.connect(self.db_path)
+        try:
+            conn.executescript(MIGRATIONS[1])
+            conn.executescript(MIGRATIONS[2])
+            conn.execute("PRAGMA user_version = 2")
+            conn.execute(
+                "INSERT INTO projects (name, created_at, next_marble_id) "
+                "VALUES ('p', 'now', 2)"
+            )
+            conn.execute(
+                "INSERT INTO marbles "
+                "(project, local_id, title, description, filepaths, "
+                "created_at, updated_at) "
+                "VALUES ('p', 1, 't', 'd', '[\"a.py\"]', 'now', 'now')"
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+        conn = connect()
+        try:
+            cols = {
+                row["name"]
+                for row in conn.execute("PRAGMA table_info(marbles)")
+            }
+            row = conn.execute(
+                "SELECT title, description FROM marbles WHERE project='p' "
+                "AND local_id=1"
+            ).fetchone()
+        finally:
+            conn.close()
+        self.assertNotIn("filepaths", cols)
+        self.assertEqual(row["title"], "t")
+        self.assertEqual(row["description"], "d")
 
 
 if __name__ == "__main__":

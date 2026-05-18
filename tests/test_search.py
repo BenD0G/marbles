@@ -1,4 +1,4 @@
-"""Tests for `marbles search` and `marbles filepaths-grep`."""
+"""Tests for `marbles search`."""
 
 from __future__ import annotations
 
@@ -41,12 +41,6 @@ class TestSearch(SearchTestBase):
         _, stdout, _ = self.run_cli("search", "doesnotexist")
         self.assertIn("(none)", stdout)
 
-    def test_does_not_search_filepaths(self) -> None:
-        self.run_cli("create", "T", "--filepath", "auth.py")
-        _, stdout, _ = self.run_cli("search", "auth")
-        # title doesn't contain "auth"; description doesn't; filepaths shouldn't match.
-        self.assertIn("(none)", stdout)
-
     def test_project_isolation(self) -> None:
         self.run_cli("create", "demo parser")
 
@@ -61,42 +55,13 @@ class TestSearch(SearchTestBase):
         self.assertNotIn("demo-1", stdout)
 
 
-class TestFilepathsGrep(SearchTestBase):
-    def test_finds_path_substring(self) -> None:
-        self.run_cli("create", "T", "--filepath", "src/auth/login.py")
-        _, stdout, _ = self.run_cli("filepaths-grep", "auth")
-        self.assertIn("demo-1", stdout)
+class TestFilepathsGrepRemoved(SearchTestBase):
+    """`filepaths-grep` was removed; the subcommand should no longer exist."""
 
-    def test_finds_extension(self) -> None:
-        self.run_cli("create", "T1", "--filepath", "foo.py")
-        self.run_cli("create", "T2", "--filepath", "bar.js")
-        _, stdout, _ = self.run_cli("filepaths-grep", ".py")
-        self.assertIn("demo-1", stdout)
-        self.assertNotIn("demo-2", stdout)
-
-    def test_no_match_returns_none(self) -> None:
-        self.run_cli("create", "T", "--filepath", "a.py")
-        _, stdout, _ = self.run_cli("filepaths-grep", "nope")
-        self.assertIn("(none)", stdout)
-
-    def test_does_not_search_title(self) -> None:
-        # Title contains "auth" but filepaths do not.
-        self.run_cli("create", "auth module")
-        _, stdout, _ = self.run_cli("filepaths-grep", "auth")
-        self.assertIn("(none)", stdout)
-
-    def test_project_isolation(self) -> None:
-        self.run_cli("create", "T", "--filepath", "demo.py")
-
-        other = self.tmp_path / "other"
-        other.mkdir()
-        os.chdir(other)
-        self.run_cli("init", "other")
-        self.run_cli("create", "T", "--filepath", "other.py")
-
-        _, stdout, _ = self.run_cli("filepaths-grep", ".py")
-        self.assertIn("other-1", stdout)
-        self.assertNotIn("demo-1", stdout)
+    def test_subcommand_no_longer_registered(self) -> None:
+        exit_code, _, stderr = self.run_cli("filepaths-grep", "x")
+        self.assertNotEqual(exit_code, 0)
+        self.assertIn("invalid choice", stderr)
 
 
 class TestSearchOutsideProject(MarblesTestCase):

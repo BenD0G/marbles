@@ -81,16 +81,11 @@ class TestMarblesDeleteHappy(DeleteTestBase):
             "Build the parser",
             "--description",
             "A longer body about the parser",
-            "--filepath",
-            "src/foo.py",
-            "--filepath",
-            "src/bar.py",
         )
         _, stdout, _ = self.run_cli("delete", "demo-1")
         self.assertIn("Build the parser", stdout)
-        # description length and filepath count should be visible
+        # description length should be visible
         self.assertIn("30", stdout)  # len("A longer body about the parser") == 30
-        self.assertIn("2", stdout)  # 2 filepaths
 
     def test_id_not_reused_after_delete(self) -> None:
         """Cross-check with marbles-11: delete then create gets a new id."""

@@ -89,7 +89,6 @@ CREATE TABLE marbles (
     local_id    INTEGER NOT NULL,        -- per-project sequential, starts at 1
     title       TEXT NOT NULL,
     description TEXT NOT NULL DEFAULT '',
-    filepaths   TEXT NOT NULL DEFAULT '[]', -- JSON array of strings
     status      TEXT NOT NULL DEFAULT 'open'
                 CHECK (status IN ('open', 'in_progress', 'closed')),
     created_at  TEXT NOT NULL,           -- ISO-8601 UTC
@@ -106,10 +105,6 @@ This is what agents read, write, and pass to the CLI.
 **Project registration:** every project is recorded in a `projects` table
 (`name PRIMARY KEY`, `created_at`) at `marbles init` time, so name uniqueness
 holds even for projects with zero marbles yet.
-
-**`filepaths`:** JSON array of plain strings. No validation against the
-filesystem, no line ranges. Examples: `["src/auth.py", "tests/test_auth.py"]`.
-Enables `marbles grep <substring>` to find every marble touching a file.
 
 **`description`:** free text. Holds what bd would have split between
 description, context, and notes. Set at create; subsequent `update --description`
@@ -187,16 +182,15 @@ CREATE INDEX idx_escalations_project_status ON escalations (project, status);
 - `marbles status` — show current project name + DB path + marble counts
 
 ### Marbles
-- `marbles create <title> [--description ...] [--filepath PATH ...] [--blocked-by <id> ...]` — new marble; deps can be set inline
+- `marbles create <title> [--description ...] [--blocked-by <id> ...]` — new marble; deps can be set inline
 - `marbles list [--status open|in_progress|closed|all]` — defaults to open+in_progress; if there are open escalations, lists them first
 - `marbles ready` — open marbles whose `blocked_by` set is fully closed
 - `marbles show <id>` — full marble view: fields, deps, linked improvements/escalations
 - `marbles claim <id>` — atomic `open → in_progress` (errors if already claimed)
-- `marbles update <id> [--title ...] [--description ...] [--filepath ...]`
+- `marbles update <id> [--title ...] [--description ...]`
 - `marbles close <id> [<id> ...]` — bulk close supported; no reason field
 - `marbles reopen <id>` — `closed → open`
 - `marbles search <query>` — substring search over title + description
-- `marbles filepaths-grep <substring>` — find marbles whose filepaths contain the substring
 
 ### Dependencies
 - `marbles dep add <marble> <blocked-by>` — add edge
@@ -225,16 +219,12 @@ agents reading bash transcripts. No `--json` flag. No alternate formats.
   Description:
     A Python CLI for marble issue tracking.
 
-  Filepaths:
-    src/cli.py
-    src/db.py
-
   Blocked by: (none)
   Created: 2026-05-17T10:30:00Z
   Updated: 2026-05-17T10:30:00Z
   ```
-- **Multi record** (`list`, `ready`, `search`, `filepaths-grep`,
-  `improvements`, `escalations`): aligned columnar output.
+- **Multi record** (`list`, `ready`, `search`, `improvements`, `escalations`):
+  aligned columnar output.
   ```
   ID            STATUS        TITLE
   marbles-1     open          Build the CLI
