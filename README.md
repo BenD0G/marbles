@@ -320,6 +320,15 @@ For multi-agent or parallel work, `marbles claim` is the synchronization
 primitive — two agents racing for the same marble will see one succeed and
 the other get a clear error.
 
+### Pointing your agents at marbles
+
+If you use Claude Code, Codex, Cursor, or another agent harness with a
+project-level config file (`CLAUDE.md`, `AGENTS.md`, `.cursorrules`, …),
+append the contents of [`INSTRUCTIONS.md`](INSTRUCTIONS.md) to that file
+or include it by reference. Every fresh agent session then starts already
+knowing to use marbles for task tracking instead of reaching for
+`TodoWrite` or markdown TODOs.
+
 ---
 
 ## Development
