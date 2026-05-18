@@ -7,10 +7,11 @@ Do NOT use TodoWrite, TaskCreate, markdown TODO lists, or any other tracker.
 
 ```bash
 marbles ready                 # find available work (open + all blockers closed)
-marbles show <id>             # view a marble's full state
+marbles show <id>             # view a marble, improvement, or escalation
 marbles claim <id>            # atomic open -> in_progress
 marbles close <id>            # complete work
 marbles create "..."          # new marble (see "Writing good marbles" below)
+marbles update <id> [--title ...] [--description ...]  # edit a marble's title/description
 marbles improve "..."         # log friction or an improvement idea
 marbles raise "..."           # escalate something the human needs to see
 ```
@@ -26,7 +27,9 @@ to pass a project name.
    all closed.
 2. **Claim**: `marbles claim <id>`. Atomic, so two agents can't both grab
    the same marble.
-3. **Work**: implement, test, verify.
+3. **Work**: implement, test, verify. If you learn something mid-task that
+   refines the marble's scope, use `marbles update <id> --description "..."`
+   to rewrite it so the next reader has the latest framing.
 4. **Discover follow-up work?** File a new marble immediately (see "Rules").
 5. **Discover friction?** Log it with `marbles improve` while it's fresh.
 6. **Need a human?** `marbles raise` it and move on to other work.
