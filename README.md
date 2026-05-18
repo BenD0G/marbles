@@ -66,6 +66,25 @@ marbles --version          # marbles 0.1.0
 marbles --help
 ```
 
+### Upgrade
+
+From the marbles checkout, `git pull` then reinstall in place. The SQLite
+DB at `~/.local/share/marbles/marbles.db` runs any pending schema
+migrations the next time you invoke `marbles`, so nothing else is needed.
+
+```bash
+# pipx path
+cd /path/to/marbles && git pull
+pipx install . --force
+
+# venv + symlink path
+cd /path/to/marbles && git pull
+.venv/bin/pip install -e .
+# no symlink rework needed — the shim hardcodes the venv interpreter
+```
+
+`marbles --version` should reflect the new version after upgrade.
+
 ---
 
 ## Quickstart
