@@ -79,6 +79,36 @@ class TestImproveCreate(ImpTestBase):
         self.assertNotEqual(exit_code, 0)
         self.assertIn("description", stderr.lower())
 
+    def test_description_flag_form(self) -> None:
+        exit_code, stdout, _ = self.run_cli(
+            "improve", "--description", "Tests were confusing"
+        )
+        self.assertEqual(exit_code, 0)
+        self.assertIn("Recorded improvement imp-1", stdout)
+
+        from marbles import db
+
+        conn = db.connect()
+        try:
+            row = conn.execute(
+                "SELECT description FROM improvements WHERE rowid = 1"
+            ).fetchone()
+        finally:
+            conn.close()
+        self.assertEqual(row["description"], "Tests were confusing")
+
+    def test_positional_and_flag_together_rejected(self) -> None:
+        exit_code, _, stderr = self.run_cli(
+            "improve", "Pos text", "--description", "Flag text"
+        )
+        self.assertNotEqual(exit_code, 0)
+        self.assertIn("not both", stderr.lower())
+
+    def test_neither_positional_nor_flag_rejected(self) -> None:
+        exit_code, _, stderr = self.run_cli("improve")
+        self.assertNotEqual(exit_code, 0)
+        self.assertIn("required", stderr.lower())
+
     def test_outside_project_errors(self) -> None:
         other = self.tmp_path / "other"
         other.mkdir()

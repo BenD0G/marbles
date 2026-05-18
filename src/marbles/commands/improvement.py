@@ -19,11 +19,42 @@ from marbles.commands._resolve import (
 from marbles.ids import format_improvement_id, parse_improvement_id
 
 
+def _resolve_description(args: argparse.Namespace) -> str | None:
+    """Collapse the positional and --description forms into one value.
+
+    Returns the description string, or None after writing an error if both
+    are supplied or neither is.
+    """
+    positional = args.description
+    flag = args.description_flag
+    if positional is not None and flag is not None:
+        fail(
+            "pass description as either a positional or --description, "
+            "not both"
+        )
+        return None
+    if positional is None and flag is None:
+        fail("description is required")
+        return None
+    return positional if positional is not None else flag
+
+
 def register(subparsers: argparse._SubParsersAction) -> None:
     create = subparsers.add_parser(
         "improve", help="Record an improvement note (friction or idea)"
     )
-    create.add_argument("description")
+    create.add_argument(
+        "description",
+        nargs="?",
+        default=None,
+        help="The improvement text (also accepted via --description).",
+    )
+    create.add_argument(
+        "--description",
+        dest="description_flag",
+        default=None,
+        help="The improvement text. Alternative to the positional form.",
+    )
     create.add_argument(
         "--marble",
         help="Marble ID to link this improvement to (optional)",
@@ -67,7 +98,10 @@ def run_create(args: argparse.Namespace) -> int:
     if project is None:
         return 1
 
-    description = args.description.strip()
+    raw_description = _resolve_description(args)
+    if raw_description is None:
+        return 1
+    description = raw_description.strip()
     if not description:
         return fail("description must not be empty")
 

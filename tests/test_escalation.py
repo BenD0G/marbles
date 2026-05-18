@@ -78,6 +78,36 @@ class TestRaise(EscTestBase):
         self.assertNotEqual(exit_code, 0)
         self.assertIn("description", stderr.lower())
 
+    def test_description_flag_form(self) -> None:
+        exit_code, stdout, _ = self.run_cli(
+            "raise", "--description", "Need a decision on X"
+        )
+        self.assertEqual(exit_code, 0)
+        self.assertIn("Raised escalation esc-1", stdout)
+
+        from marbles import db
+
+        conn = db.connect()
+        try:
+            row = conn.execute(
+                "SELECT description FROM escalations WHERE rowid = 1"
+            ).fetchone()
+        finally:
+            conn.close()
+        self.assertEqual(row["description"], "Need a decision on X")
+
+    def test_positional_and_flag_together_rejected(self) -> None:
+        exit_code, _, stderr = self.run_cli(
+            "raise", "Pos text", "--description", "Flag text"
+        )
+        self.assertNotEqual(exit_code, 0)
+        self.assertIn("not both", stderr.lower())
+
+    def test_neither_positional_nor_flag_rejected(self) -> None:
+        exit_code, _, stderr = self.run_cli("raise")
+        self.assertNotEqual(exit_code, 0)
+        self.assertIn("required", stderr.lower())
+
 
 class TestEscalationsList(EscTestBase):
     def test_empty(self) -> None:
