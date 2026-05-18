@@ -17,14 +17,14 @@ from marbles.ids import (
 class TestMarbleIds(unittest.TestCase):
     def test_format(self) -> None:
         self.assertEqual(format_marble_id("marbles", 1), "marbles-1")
-        self.assertEqual(format_marble_id("seventh-chronicle", 42), "seventh-chronicle-42")
+        self.assertEqual(format_marble_id("app-engine", 42), "app-engine-42")
 
     def test_parse_simple(self) -> None:
         self.assertEqual(parse_marble_id("marbles-1"), ("marbles", 1))
 
     def test_parse_with_dashed_project(self) -> None:
         self.assertEqual(
-            parse_marble_id("seventh-chronicle-42"), ("seventh-chronicle", 42)
+            parse_marble_id("app-engine-42"), ("app-engine", 42)
         )
 
     def test_round_trip(self) -> None:

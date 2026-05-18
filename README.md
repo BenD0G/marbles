@@ -38,7 +38,7 @@ See `DESIGN.md` for the architectural rationale behind each choice.
 ### Recommended: pipx
 
 ```bash
-git clone https://github.com/Seventh-Chronicle/marbles.git
+git clone https://github.com/BenD0G/marbles.git
 cd marbles
 pipx install .
 ```
@@ -49,7 +49,7 @@ already installed: `sudo apt install pipx` (Debian/Ubuntu) or equivalent.
 ### Alternative: venv + symlink
 
 ```bash
-git clone https://github.com/Seventh-Chronicle/marbles.git
+git clone https://github.com/BenD0G/marbles.git
 cd marbles
 python3 -m venv .venv
 .venv/bin/pip install -e .
@@ -89,7 +89,7 @@ marbles ready                               # my-app-2 now appears
 ### Projects
 
 A project is identified by a **short, immutable name** (`my-app`,
-`seventh-chronicle`, `marbles`, ...) set once at `marbles init`. The name
+`app-engine`, `marbles`, ...) set once at `marbles init`. The name
 lives in `.marbles/config` in your project root.
 
 - `.marbles/config` is **always gitignored** — it's a machine-local pointer
@@ -125,7 +125,7 @@ without explicit `--all-projects` opt-in (currently supported on
 
 External IDs are `<project>-<n>`:
 
-- `my-app-1`, `seventh-chronicle-42`
+- `my-app-1`, `app-engine-42`
 - The counter is **per project**; the prefix encodes which project the marble
   lives in.
 - Improvements are `imp-<n>` and escalations are `esc-<n>` (global counters
@@ -326,7 +326,7 @@ the other get a clear error.
 ## Development
 
 ```bash
-git clone https://github.com/Seventh-Chronicle/marbles.git
+git clone https://github.com/BenD0G/marbles.git
 cd marbles
 python3 -m venv .venv
 .venv/bin/pip install -e .

@@ -1,7 +1,7 @@
 """External ID parsing and formatting.
 
 - Marbles: ``<project>-<local_id>`` (e.g. ``marbles-1``,
-  ``seventh-chronicle-42``). Project names may contain dashes, so we
+  ``app-engine-42``). Project names may contain dashes, so we
   rpartition on the trailing dash and treat the suffix as the local id.
 - Improvements: ``imp-<rowid>``.
 - Escalations: ``esc-<rowid>``.

@@ -53,7 +53,7 @@ workflow. CLI-first. Single local SQLite DB. Python 3, stdlib only.
 ## 4. Project model
 
 - A project is identified by a **short human-chosen name**, set once at
-  `marbles init <name>`. Examples: `marbles`, `seventh-chronicle`, `ai-features`.
+  `marbles init <name>`. Examples: `marbles`, `app-engine`, `ai-features`.
 - Names are **immutable** and **globally unique** within the DB.
 - `marbles init <name>` writes `.marbles/config` (JSON: `{"project": "<name>",
   "version": 1}`) to the current directory.
@@ -100,7 +100,7 @@ CREATE TABLE marbles (
 CREATE INDEX idx_marbles_project_status ON marbles (project, status);
 ```
 
-**External ID:** `<project>-<local_id>`, e.g. `marbles-1`, `seventh-chronicle-42`.
+**External ID:** `<project>-<local_id>`, e.g. `marbles-1`, `app-engine-42`.
 This is what agents read, write, and pass to the CLI.
 
 **Project registration:** every project is recorded in a `projects` table
