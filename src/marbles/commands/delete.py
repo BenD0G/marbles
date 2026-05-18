@@ -14,7 +14,6 @@ is recoverable from terminal scrollback if the delete was accidental.
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 
 from marbles import db, output
@@ -51,7 +50,7 @@ def run(args: argparse.Namespace) -> int:
         marble_rows: list[tuple[str, int, dict]] = []
         for raw, local_id in targets:
             row = conn.execute(
-                "SELECT title, description, filepaths "
+                "SELECT title, description "
                 "FROM marbles WHERE project = ? AND local_id = ?",
                 (project, local_id),
             ).fetchone()
@@ -134,12 +133,7 @@ def _format_edges_error(
 def _format_deleted_line(marble_id: str, row: dict) -> str:
     title = row["title"]
     desc_len = len(row["description"] or "")
-    try:
-        filepaths = json.loads(row["filepaths"] or "[]")
-        fp_count = len(filepaths)
-    except (TypeError, ValueError):
-        fp_count = 0
     return (
         f"Deleted {marble_id}: \"{title}\" "
-        f"(description: {desc_len} chars, filepaths: {fp_count})"
+        f"(description: {desc_len} chars)"
     )

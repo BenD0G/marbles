@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import os
 import unittest
 
@@ -37,7 +36,6 @@ class TestCreateBasic(CreateTestBase):
         self.assertIsNotNone(row)
         self.assertEqual(row["title"], "First marble")
         self.assertEqual(row["description"], "")
-        self.assertEqual(row["filepaths"], "[]")
         self.assertEqual(row["status"], "open")
 
     def test_sequential_local_ids(self) -> None:
@@ -71,39 +69,15 @@ class TestCreateDescription(CreateTestBase):
         self.assertEqual(row["description"], "A longer body")
 
 
-class TestCreateFilepaths(CreateTestBase):
-    def test_single_filepath(self) -> None:
-        self.run_cli("create", "T", "--filepath", "src/foo.py")
+class TestCreateFilepathFlagRemoved(CreateTestBase):
+    """The --filepath flag was removed; argparse should reject it."""
 
-        from marbles import db
-
-        conn = db.connect()
-        try:
-            row = conn.execute("SELECT filepaths FROM marbles").fetchone()
-        finally:
-            conn.close()
-        self.assertEqual(json.loads(row["filepaths"]), ["src/foo.py"])
-
-    def test_multiple_filepaths(self) -> None:
-        self.run_cli(
-            "create",
-            "T",
-            "--filepath",
-            "a.py",
-            "--filepath",
-            "b.py",
-            "--filepath",
-            "c.py",
+    def test_filepath_flag_rejected(self) -> None:
+        exit_code, _, stderr = self.run_cli(
+            "create", "T", "--filepath", "a.py"
         )
-
-        from marbles import db
-
-        conn = db.connect()
-        try:
-            row = conn.execute("SELECT filepaths FROM marbles").fetchone()
-        finally:
-            conn.close()
-        self.assertEqual(json.loads(row["filepaths"]), ["a.py", "b.py", "c.py"])
+        self.assertNotEqual(exit_code, 0)
+        self.assertIn("--filepath", stderr)
 
 
 class TestCreateBlockedBy(CreateTestBase):

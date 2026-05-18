@@ -21,27 +21,20 @@ class TestShowBasic(ShowTestBase):
         self.assertEqual(exit_code, 0)
         self.assertIn("demo-1 [open] First marble", stdout)
 
-    def test_shows_description_and_filepaths(self) -> None:
+    def test_shows_description(self) -> None:
         self.run_cli(
             "create",
             "T",
             "--description",
             "Long body",
-            "--filepath",
-            "a.py",
-            "--filepath",
-            "b.py",
         )
         _, stdout, _ = self.run_cli("show", "demo-1")
         self.assertIn("Long body", stdout)
-        self.assertIn("a.py", stdout)
-        self.assertIn("b.py", stdout)
 
     def test_shows_empty_description_as_none(self) -> None:
         self.run_cli("create", "T")
         _, stdout, _ = self.run_cli("show", "demo-1")
         self.assertIn("Description: (none)", stdout)
-        self.assertIn("Filepaths: (none)", stdout)
         self.assertIn("Blocked by: (none)", stdout)
         self.assertIn("Blocks: (none)", stdout)
 
@@ -147,6 +140,100 @@ class TestShowLinkedItems(ShowTestBase):
         _, stdout, _ = self.run_cli("show", "demo-1")
         self.assertIn("Open escalations:", stdout)
         self.assertIn("Need decision on X", stdout)
+
+
+class TestShowImprovement(ShowTestBase):
+    def _create_improvement(
+        self, description: str, *, marble: str | None = None, closed: bool = False
+    ) -> str:
+        args = ["improve", description]
+        if marble is not None:
+            args.extend(["--marble", marble])
+        _, stdout, _ = self.run_cli(*args)
+        # confirm line: "Recorded improvement imp-N"
+        token = stdout.strip().split()[-1]
+        if closed:
+            self.run_cli("improvement", "close", token)
+        return token
+
+    def test_show_unlinked_open(self) -> None:
+        imp_id = self._create_improvement("Test setup was confusing")
+        exit_code, stdout, _ = self.run_cli("show", imp_id)
+        self.assertEqual(exit_code, 0)
+        self.assertIn(f"{imp_id} [open]", stdout)
+        self.assertIn("Description: Test setup was confusing", stdout)
+        self.assertIn("Marble: (none)", stdout)
+
+    def test_show_linked_marble(self) -> None:
+        self.run_cli("create", "host marble")
+        imp_id = self._create_improvement("Friction", marble="demo-1")
+        _, stdout, _ = self.run_cli("show", imp_id)
+        self.assertIn("Marble: demo-1", stdout)
+
+    def test_show_closed(self) -> None:
+        imp_id = self._create_improvement("X", closed=True)
+        _, stdout, _ = self.run_cli("show", imp_id)
+        self.assertIn(f"{imp_id} [closed]", stdout)
+        self.assertIn("Closed:", stdout)
+
+    def test_nonexistent_id_errors(self) -> None:
+        exit_code, _, stderr = self.run_cli("show", "imp-9999")
+        self.assertNotEqual(exit_code, 0)
+        self.assertIn("does not exist", stderr)
+
+    def test_malformed_imp_id_errors(self) -> None:
+        exit_code, _, stderr = self.run_cli("show", "imp-")
+        self.assertNotEqual(exit_code, 0)
+        self.assertIn("not a valid imp ID", stderr)
+
+    def test_wrong_project_improvement_rejected(self) -> None:
+        imp_id = self._create_improvement("note in demo")
+
+        other = self.tmp_path / "other"
+        other.mkdir()
+        os.chdir(other)
+        self.run_cli("init", "other")
+        exit_code, _, stderr = self.run_cli("show", imp_id)
+        self.assertNotEqual(exit_code, 0)
+        self.assertIn("does not belong to this project", stderr)
+
+
+class TestShowEscalation(ShowTestBase):
+    def _create_escalation(
+        self, description: str, *, marble: str | None = None, closed: bool = False
+    ) -> str:
+        args = ["raise", description]
+        if marble is not None:
+            args.extend(["--marble", marble])
+        _, stdout, _ = self.run_cli(*args)
+        token = stdout.strip().split()[-1]
+        if closed:
+            self.run_cli("escalation", "close", token)
+        return token
+
+    def test_show_unlinked_open(self) -> None:
+        esc_id = self._create_escalation("Need decision")
+        exit_code, stdout, _ = self.run_cli("show", esc_id)
+        self.assertEqual(exit_code, 0)
+        self.assertIn(f"{esc_id} [open]", stdout)
+        self.assertIn("Description: Need decision", stdout)
+        self.assertIn("Marble: (none)", stdout)
+
+    def test_show_linked_marble(self) -> None:
+        self.run_cli("create", "host marble")
+        esc_id = self._create_escalation("Hmm", marble="demo-1")
+        _, stdout, _ = self.run_cli("show", esc_id)
+        self.assertIn("Marble: demo-1", stdout)
+
+    def test_show_closed(self) -> None:
+        esc_id = self._create_escalation("X", closed=True)
+        _, stdout, _ = self.run_cli("show", esc_id)
+        self.assertIn(f"{esc_id} [closed]", stdout)
+
+    def test_nonexistent_id_errors(self) -> None:
+        exit_code, _, stderr = self.run_cli("show", "esc-9999")
+        self.assertNotEqual(exit_code, 0)
+        self.assertIn("does not exist", stderr)
 
 
 class TestShowErrors(ShowTestBase):

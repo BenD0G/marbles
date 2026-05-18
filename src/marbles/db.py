@@ -14,7 +14,7 @@ import os
 import sqlite3
 from pathlib import Path
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 MIGRATIONS: dict[int, str] = {
     1: """
@@ -89,6 +89,9 @@ MIGRATIONS: dict[int, str] = {
         (SELECT MAX(local_id) + 1 FROM marbles WHERE marbles.project = projects.name),
         1
     );
+    """,
+    3: """
+    ALTER TABLE marbles DROP COLUMN filepaths;
     """,
 }
 

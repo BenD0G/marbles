@@ -19,7 +19,6 @@ SAMPLE_MARBLE = {
     "id": "marbles-1",
     "title": "Build the CLI",
     "description": "A Python CLI for marble issue tracking.",
-    "filepaths": ["src/cli.py", "src/db.py"],
     "status": "open",
     "created_at": "2026-05-17T10:30:00Z",
     "updated_at": "2026-05-17T10:30:00Z",
@@ -36,17 +35,13 @@ class TestRenderMarble(unittest.TestCase):
         result = render_marble(SAMPLE_MARBLE)
         self.assertIn("Description:\n  A Python CLI for marble issue tracking.", result)
 
-    def test_filepaths_block(self) -> None:
-        result = render_marble(SAMPLE_MARBLE)
-        self.assertIn("Filepaths:\n  src/cli.py\n  src/db.py", result)
-
     def test_empty_description_shows_none_inline(self) -> None:
         result = render_marble({**SAMPLE_MARBLE, "description": ""})
         self.assertIn("Description: (none)", result)
 
-    def test_empty_filepaths_shows_none_inline(self) -> None:
-        result = render_marble({**SAMPLE_MARBLE, "filepaths": []})
-        self.assertIn("Filepaths: (none)", result)
+    def test_no_filepaths_block(self) -> None:
+        result = render_marble(SAMPLE_MARBLE)
+        self.assertNotIn("Filepaths", result)
 
     def test_no_deps_shows_none(self) -> None:
         result = render_marble(SAMPLE_MARBLE)

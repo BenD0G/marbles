@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 import unittest
 
 from tests._base import MarblesTestCase
@@ -47,8 +46,6 @@ class TestUpdate(MutationsBase):
             "Original",
             "--description",
             "Original body",
-            "--filepath",
-            "a.py",
         )
 
     def test_change_title(self) -> None:
@@ -57,9 +54,7 @@ class TestUpdate(MutationsBase):
         self.assertIn("Updated demo-1", stdout)
         row = self._get_marble(1)
         self.assertEqual(row["title"], "New")
-        # Description and filepaths preserved.
         self.assertEqual(row["description"], "Original body")
-        self.assertEqual(json.loads(row["filepaths"]), ["a.py"])
 
     def test_change_description(self) -> None:
         self.run_cli("update", "demo-1", "--description", "Updated body")
@@ -67,17 +62,12 @@ class TestUpdate(MutationsBase):
         self.assertEqual(row["description"], "Updated body")
         self.assertEqual(row["title"], "Original")
 
-    def test_replace_filepaths(self) -> None:
-        self.run_cli(
-            "update",
-            "demo-1",
-            "--filepath",
-            "x.py",
-            "--filepath",
-            "y.py",
+    def test_filepath_flag_rejected(self) -> None:
+        exit_code, _, stderr = self.run_cli(
+            "update", "demo-1", "--filepath", "x.py"
         )
-        row = self._get_marble(1)
-        self.assertEqual(json.loads(row["filepaths"]), ["x.py", "y.py"])
+        self.assertNotEqual(exit_code, 0)
+        self.assertIn("--filepath", stderr)
 
     def test_no_fields_errors(self) -> None:
         exit_code, _, stderr = self.run_cli("update", "demo-1")

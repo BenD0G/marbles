@@ -19,11 +19,42 @@ from marbles.commands._resolve import (
 from marbles.ids import format_escalation_id, parse_escalation_id
 
 
+def _resolve_description(args: argparse.Namespace) -> str | None:
+    """Collapse the positional and --description forms into one value.
+
+    Returns the description string, or None after writing an error if both
+    are supplied or neither is.
+    """
+    positional = args.description
+    flag = args.description_flag
+    if positional is not None and flag is not None:
+        fail(
+            "pass description as either a positional or --description, "
+            "not both"
+        )
+        return None
+    if positional is None and flag is None:
+        fail("description is required")
+        return None
+    return positional if positional is not None else flag
+
+
 def register(subparsers: argparse._SubParsersAction) -> None:
     raise_p = subparsers.add_parser(
         "raise", help="Escalate something to the human (creates an escalation)"
     )
-    raise_p.add_argument("description")
+    raise_p.add_argument(
+        "description",
+        nargs="?",
+        default=None,
+        help="The escalation text (also accepted via --description).",
+    )
+    raise_p.add_argument(
+        "--description",
+        dest="description_flag",
+        default=None,
+        help="The escalation text. Alternative to the positional form.",
+    )
     raise_p.add_argument(
         "--marble", help="Marble ID to link the escalation to (optional)"
     )
@@ -64,7 +95,10 @@ def run_create(args: argparse.Namespace) -> int:
     if project is None:
         return 1
 
-    description = args.description.strip()
+    raw_description = _resolve_description(args)
+    if raw_description is None:
+        return 1
+    description = raw_description.strip()
     if not description:
         return fail("description must not be empty")
 

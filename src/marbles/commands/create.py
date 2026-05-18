@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 from datetime import datetime, timezone
 
@@ -17,14 +16,7 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     parser.add_argument(
         "--description",
         default="",
-        help="Longer body. Bury filepaths and context here unless they need to be queryable.",
-    )
-    parser.add_argument(
-        "--filepath",
-        action="append",
-        default=[],
-        metavar="PATH",
-        help="A relevant filepath (repeat for multiple).",
+        help="Longer body. Bury filepaths and context here.",
     )
     parser.add_argument(
         "--blocked-by",
@@ -93,15 +85,14 @@ def run(args: argparse.Namespace) -> int:
             now = datetime.now(timezone.utc).isoformat(timespec="seconds")
             conn.execute(
                 "INSERT INTO marbles "
-                "(project, local_id, title, description, filepaths, status, "
+                "(project, local_id, title, description, status, "
                 "created_at, updated_at) "
-                "VALUES (?, ?, ?, ?, ?, 'open', ?, ?)",
+                "VALUES (?, ?, ?, ?, 'open', ?, ?)",
                 (
                     project,
                     local_id,
                     title,
                     args.description or "",
-                    json.dumps(args.filepath or []),
                     now,
                     now,
                 ),

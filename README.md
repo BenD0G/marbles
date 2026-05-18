@@ -66,6 +66,25 @@ marbles --version          # marbles 0.1.0
 marbles --help
 ```
 
+### Upgrade
+
+From the marbles checkout, `git pull` then reinstall in place. The SQLite
+DB at `~/.local/share/marbles/marbles.db` runs any pending schema
+migrations the next time you invoke `marbles`, so nothing else is needed.
+
+```bash
+# pipx path
+cd /path/to/marbles && git pull
+pipx install . --force
+
+# venv + symlink path
+cd /path/to/marbles && git pull
+.venv/bin/pip install -e .
+# no symlink rework needed — the shim hardcodes the venv interpreter
+```
+
+`marbles --version` should reflect the new version after upgrade.
+
 ---
 
 ## Quickstart
@@ -184,10 +203,10 @@ If the resolution matters, edit the description before closing.
 
 | Command | Purpose |
 |---|---|
-| `marbles create <title> [--description ...] [--filepath PATH ...] [--blocked-by <id> ...]` | Create a marble. `--filepath` and `--blocked-by` can be repeated. Validates blockers before any write. |
+| `marbles create <title> [--description ...] [--blocked-by <id> ...]` | Create a marble. `--blocked-by` can be repeated. Validates blockers before any write. |
 | `marbles show <id>` | Full single-record view: fields + deps in both directions + linked open improvements/escalations. |
 | `marbles list [--status {open,in_progress,closed,all}]` | Default shows `open` + `in_progress`. Open escalations are listed above the marble table when any exist. |
-| `marbles update <id> [--title ...] [--description ...] [--filepath PATH ...]` | Change specific fields. `--filepath` **replaces** the entire list. |
+| `marbles update <id> [--title ...] [--description ...]` | Change specific fields. |
 | `marbles close <id> [<id> ...]` | Bulk close. Atomic — if any id is invalid or already closed, no writes happen. |
 | `marbles reopen <id>` | Closed → open. Errors on non-closed marbles. |
 | `marbles claim <id>` | Atomic `open` → `in_progress`. |
@@ -206,7 +225,6 @@ If the resolution matters, edit the description before closing.
 | Command | Purpose |
 |---|---|
 | `marbles search <query>` | Case-insensitive substring match on title + description. |
-| `marbles filepaths-grep <substring>` | Substring match on the marble's filepaths. |
 
 ### Improvements
 
@@ -242,9 +260,6 @@ demo-1 [in_progress] Build the CLI
 
 Description:
   Main feature work
-
-Filepaths:
-  src/cli.py
 
 Blocked by: (none)
 Blocks:
@@ -323,6 +338,15 @@ marbles raise "Need a decision on whether to break API compat" --marble my-app-7
 For multi-agent or parallel work, `marbles claim` is the synchronization
 primitive — two agents racing for the same marble will see one succeed and
 the other get a clear error.
+
+### Pointing your agents at marbles
+
+If you use Claude Code, Codex, Cursor, or another agent harness with a
+project-level config file (`CLAUDE.md`, `AGENTS.md`, `.cursorrules`, …),
+append the contents of [`INSTRUCTIONS.md`](INSTRUCTIONS.md) to that file
+or include it by reference. Every fresh agent session then starts already
+knowing to use marbles for task tracking instead of reaching for
+`TodoWrite` or markdown TODOs.
 
 ---
 
