@@ -126,14 +126,14 @@ class TestConnect(MarblesTestCase):
             self.assertIn(expected, tables)
 
     def test_idempotent_second_connect(self) -> None:
-        from marbles.db import connect
+        from marbles.db import SCHEMA_VERSION, connect
 
         conn1 = connect()
         conn1.close()
         conn2 = connect()
         try:
             (version,) = conn2.execute("PRAGMA user_version").fetchone()
-            self.assertEqual(version, 1)
+            self.assertEqual(version, SCHEMA_VERSION)
         finally:
             conn2.close()
 
@@ -194,6 +194,122 @@ class TestConnect(MarblesTestCase):
                 )
         finally:
             conn.close()
+
+
+class TestMigrationV2(MarblesTestCase):
+    """Schema v2 adds `projects.next_marble_id`, backfilled from existing
+    marbles. The counter is the only source of truth for the next local_id."""
+
+    def _seed_v1(self, projects_with_max: dict[str, int | None]) -> None:
+        """Build a v1-schema DB at self.db_path, seeded with the given projects.
+
+        Maps project name -> max local_id (or None for an empty project).
+        """
+        import sqlite3 as _sqlite
+
+        from marbles.db import MIGRATIONS
+
+        conn = _sqlite.connect(self.db_path)
+        try:
+            conn.executescript(MIGRATIONS[1])
+            conn.execute("PRAGMA user_version = 1")
+            for name, max_id in projects_with_max.items():
+                conn.execute(
+                    "INSERT INTO projects (name, created_at) VALUES (?, 'now')",
+                    (name,),
+                )
+                if max_id is not None:
+                    for n in range(1, max_id + 1):
+                        conn.execute(
+                            "INSERT INTO marbles "
+                            "(project, local_id, title, created_at, updated_at) "
+                            "VALUES (?, ?, 't', 'now', 'now')",
+                            (name, n),
+                        )
+            conn.commit()
+        finally:
+            conn.close()
+
+    def test_backfill_from_dense_marbles(self) -> None:
+        from marbles.db import connect
+
+        self._seed_v1({"a": 3, "b": 7})
+        conn = connect()
+        try:
+            rows = dict(conn.execute(
+                "SELECT name, next_marble_id FROM projects"
+            ).fetchall())
+        finally:
+            conn.close()
+        self.assertEqual(rows["a"], 4)
+        self.assertEqual(rows["b"], 8)
+
+    def test_backfill_empty_project_starts_at_1(self) -> None:
+        from marbles.db import connect
+
+        self._seed_v1({"empty": None})
+        conn = connect()
+        try:
+            (val,) = conn.execute(
+                "SELECT next_marble_id FROM projects WHERE name = 'empty'"
+            ).fetchone()
+        finally:
+            conn.close()
+        self.assertEqual(val, 1)
+
+    def test_backfill_with_sparse_local_ids(self) -> None:
+        """Even if local_ids are non-contiguous, next is MAX+1."""
+        import sqlite3 as _sqlite
+
+        from marbles.db import MIGRATIONS, connect
+
+        conn = _sqlite.connect(self.db_path)
+        try:
+            conn.executescript(MIGRATIONS[1])
+            conn.execute("PRAGMA user_version = 1")
+            conn.execute(
+                "INSERT INTO projects (name, created_at) VALUES ('sparse', 'now')"
+            )
+            for n in (1, 5, 9):
+                conn.execute(
+                    "INSERT INTO marbles "
+                    "(project, local_id, title, created_at, updated_at) "
+                    "VALUES ('sparse', ?, 't', 'now', 'now')",
+                    (n,),
+                )
+            conn.commit()
+        finally:
+            conn.close()
+
+        conn = connect()
+        try:
+            (val,) = conn.execute(
+                "SELECT next_marble_id FROM projects WHERE name = 'sparse'"
+            ).fetchone()
+        finally:
+            conn.close()
+        self.assertEqual(val, 10)
+
+    def test_migration_idempotent(self) -> None:
+        from marbles.db import connect
+
+        self._seed_v1({"a": 3})
+        connect().close()
+        # Second connect should be a no-op.
+        connect().close()
+
+        import sqlite3 as _sqlite
+
+        conn = _sqlite.connect(self.db_path)
+        try:
+            (val,) = conn.execute(
+                "SELECT next_marble_id FROM projects WHERE name = 'a'"
+            ).fetchone()
+            (version,) = conn.execute("PRAGMA user_version").fetchone()
+        finally:
+            conn.close()
+        self.assertEqual(val, 4)
+        self.assertEqual(version, 2)
 
 
 if __name__ == "__main__":

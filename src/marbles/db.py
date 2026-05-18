@@ -14,7 +14,7 @@ import os
 import sqlite3
 from pathlib import Path
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 
 MIGRATIONS: dict[int, str] = {
     1: """
@@ -82,6 +82,13 @@ MIGRATIONS: dict[int, str] = {
 
     CREATE INDEX idx_escalations_project_status
         ON escalations (project, status);
+    """,
+    2: """
+    ALTER TABLE projects ADD COLUMN next_marble_id INTEGER NOT NULL DEFAULT 1;
+    UPDATE projects SET next_marble_id = COALESCE(
+        (SELECT MAX(local_id) + 1 FROM marbles WHERE marbles.project = projects.name),
+        1
+    );
     """,
 }
 

@@ -191,6 +191,7 @@ If the resolution matters, edit the description before closing.
 | `marbles close <id> [<id> ...]` | Bulk close. Atomic — if any id is invalid or already closed, no writes happen. |
 | `marbles reopen <id>` | Closed → open. Errors on non-closed marbles. |
 | `marbles claim <id>` | Atomic `open` → `in_progress`. |
+| `marbles delete <id> [<id> ...]` | Hard delete (row gone). Refuses if any target has dep edges — run `marbles dep rm` first. Confirmation prints title + stats; the id is never re-issued. |
 
 ### Dependencies
 
@@ -214,6 +215,7 @@ If the resolution matters, edit the description before closing.
 | `marbles improve <description> [--marble <id>]` | Record a friction note. Marble link is optional. |
 | `marbles improvements [--all-projects]` | List open improvements. `--all-projects` annotates each with its project. |
 | `marbles improvement close <imp-id>` | Close an improvement. |
+| `marbles improvement delete <imp-id> [<imp-id> ...]` | Hard-delete one or more improvements. |
 
 ### Escalations
 
@@ -222,6 +224,7 @@ If the resolution matters, edit the description before closing.
 | `marbles raise <description> [--marble <id>]` | Escalate to the human. |
 | `marbles escalations [--all-projects]` | List open escalations. |
 | `marbles escalation close <esc-id>` | Close an escalation. |
+| `marbles escalation delete <esc-id> [<esc-id> ...]` | Hard-delete one or more escalations. |
 
 ---
 

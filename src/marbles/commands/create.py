@@ -73,12 +73,22 @@ def run(args: argparse.Namespace) -> int:
                 )
 
         with conn:
+            cursor = conn.execute(
+                "UPDATE projects SET next_marble_id = next_marble_id + 1 "
+                "WHERE name = ?",
+                (project,),
+            )
+            if cursor.rowcount != 1:
+                return _fail(
+                    f"project {project!r} is not registered in the marbles "
+                    "DB. Run `marbles init` first."
+                )
             row = conn.execute(
-                "SELECT COALESCE(MAX(local_id), 0) + 1 AS next "
-                "FROM marbles WHERE project = ?",
+                "SELECT next_marble_id - 1 AS issued "
+                "FROM projects WHERE name = ?",
                 (project,),
             ).fetchone()
-            local_id = row["next"]
+            local_id = row["issued"]
 
             now = datetime.now(timezone.utc).isoformat(timespec="seconds")
             conn.execute(

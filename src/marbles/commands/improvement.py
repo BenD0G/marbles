@@ -49,6 +49,12 @@ def register(subparsers: argparse._SubParsersAction) -> None:
     close.add_argument("id", help="Improvement ID, e.g. imp-3")
     close.set_defaults(func=run_close)
 
+    delete = action.add_parser(
+        "delete", help="Hard-delete one or more improvements"
+    )
+    delete.add_argument("ids", nargs="+", help="Improvement IDs to delete")
+    delete.set_defaults(func=run_delete)
+
     def _no_action(_args: argparse.Namespace) -> int:
         parent.print_help()
         return 1
@@ -178,4 +184,51 @@ def run_close(args: argparse.Namespace) -> int:
         conn.close()
 
     print(output.confirm("Closed", args.id))
+    return 0
+
+
+def run_delete(args: argparse.Namespace) -> int:
+    project = resolve_project()
+    if project is None:
+        return 1
+
+    targets: list[tuple[str, int]] = []
+    for raw in args.ids:
+        try:
+            rowid = parse_improvement_id(raw)
+        except ValueError as exc:
+            return fail(str(exc))
+        targets.append((raw, rowid))
+
+    conn = db.connect()
+    try:
+        rows: list[tuple[str, int, str]] = []
+        for raw, rowid in targets:
+            row = conn.execute(
+                "SELECT project, description FROM improvements WHERE rowid = ?",
+                (rowid,),
+            ).fetchone()
+            if row is None:
+                return fail(f"improvement {raw} does not exist.")
+            if row["project"] != project:
+                return fail(
+                    f"improvement {raw} does not belong to this project "
+                    f"({project!r})."
+                )
+            rows.append((raw, rowid, row["description"]))
+
+        with conn:
+            for _, rowid, _ in rows:
+                conn.execute("DELETE FROM improvements WHERE rowid = ?", (rowid,))
+    finally:
+        conn.close()
+
+    for raw, _, description in rows:
+        print(
+            output.confirm(
+                "Deleted",
+                raw,
+                f'"{description}" (description: {len(description)} chars)',
+            )
+        )
     return 0

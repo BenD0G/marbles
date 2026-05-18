@@ -32,6 +32,7 @@ def _register_commands(subparsers: argparse._SubParsersAction) -> None:
         claim,
         close,
         create,
+        delete,
         dep,
         escalation,
         improvement,
@@ -52,6 +53,7 @@ def _register_commands(subparsers: argparse._SubParsersAction) -> None:
     list_cmd.register(subparsers)
     update.register(subparsers)
     close.register(subparsers)
+    delete.register(subparsers)
     reopen.register(subparsers)
     claim.register(subparsers)
     dep.register(subparsers)
