@@ -113,12 +113,3 @@ marbles create "<title>" --description="..." --blocked-by my-app-3 --blocked-by 
 When in doubt: file as an improvement. It's far easier to promote a noted
 improvement to a real marble later than it is to recover the context after
 the session ends.
-
-## Output
-
-There is one output mode: compact text designed for agents reading
-transcripts. There is no `--json` flag. Errors go to stderr with non-zero
-exit codes; confirmations go to stdout. Empty results print `(none)`.
-Open escalations are prefixed above the marble list in `marbles list` — if
-you see an `Open escalations:` block, those are things the human needs to
-see before more work happens on related marbles.
