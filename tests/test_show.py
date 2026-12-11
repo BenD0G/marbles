@@ -8,6 +8,29 @@ import unittest
 from tests._base import MarblesTestCase
 
 
+def _insert_history(table: str, description: str, *, marble: str | None, closed: bool, prefix: str) -> str:
+    """Improvements and escalations are retired: tests put history rows in directly."""
+    from marbles import db
+
+    conn = db.connect()
+    try:
+        marble_rowid = None
+        if marble is not None:
+            local = int(marble.rpartition("-")[2])
+            marble_rowid = conn.execute(
+                "SELECT rowid FROM marbles WHERE project = 'demo' AND local_id = ?", (local,)
+            ).fetchone()[0]
+        cur = conn.execute(
+            f"INSERT INTO {table} (project, marble_id, description, status, created_at, closed_at) "
+            "VALUES ('demo', ?, ?, ?, '2026-01-01T00:00:00+00:00', ?)",
+            (marble_rowid, description, "closed" if closed else "open", "2026-01-02T00:00:00+00:00" if closed else None),
+        )
+        conn.commit()
+        return f"{prefix}-{cur.lastrowid}"
+    finally:
+        conn.close()
+
+
 class ShowTestBase(MarblesTestCase):
     def setUp(self) -> None:
         super().setUp()
@@ -72,89 +95,34 @@ class TestShowDependencies(ShowTestBase):
         self.assertGreater(idx_d2, idx_d1)
 
 
-class TestShowLinkedItems(ShowTestBase):
-    def test_shows_open_improvement(self) -> None:
-        self.run_cli("create", "T")
+class TestShowRetiredHistory(ShowTestBase):
+    def test_marble_view_leaves_out_retired_items(self) -> None:
+        self.run_cli("create", "host marble")
+        _insert_history("improvements", "old friction", marble="demo-1", closed=False, prefix="imp")
+        _insert_history("escalations", "old question", marble="demo-1", closed=False, prefix="esc")
+        _, stdout, _ = self.run_cli("show", "demo-1")
+        self.assertNotIn("old friction", stdout)
+        self.assertNotIn("old question", stdout)
+        self.assertIn("Step: (none)", stdout)
 
+    def test_moved_escalation_names_its_marble(self) -> None:
         from marbles import db
 
+        esc_id = _insert_history("escalations", "Need a key", marble=None, closed=True, prefix="esc")
         conn = db.connect()
-        try:
-            marble_row = conn.execute(
-                "SELECT rowid FROM marbles WHERE project='demo' AND local_id=1"
-            ).fetchone()
-            conn.execute(
-                "INSERT INTO improvements (project, marble_id, description, "
-                "status, created_at) VALUES (?, ?, ?, 'open', ?)",
-                ("demo", marble_row["rowid"], "Test setup was confusing", "2026-05-17"),
-            )
-            conn.commit()
-        finally:
-            conn.close()
-
-        _, stdout, _ = self.run_cli("show", "demo-1")
-        self.assertIn("Open improvements:", stdout)
-        self.assertIn("Test setup was confusing", stdout)
-
-    def test_does_not_show_closed_improvement(self) -> None:
-        self.run_cli("create", "T")
-
-        from marbles import db
-
-        conn = db.connect()
-        try:
-            marble_row = conn.execute(
-                "SELECT rowid FROM marbles WHERE project='demo' AND local_id=1"
-            ).fetchone()
-            conn.execute(
-                "INSERT INTO improvements (project, marble_id, description, "
-                "status, created_at, closed_at) VALUES (?, ?, ?, 'closed', ?, ?)",
-                ("demo", marble_row["rowid"], "Old note", "2026-05-17", "2026-05-18"),
-            )
-            conn.commit()
-        finally:
-            conn.close()
-
-        _, stdout, _ = self.run_cli("show", "demo-1")
-        self.assertNotIn("Old note", stdout)
-
-    def test_shows_open_escalation(self) -> None:
-        self.run_cli("create", "T")
-
-        from marbles import db
-
-        conn = db.connect()
-        try:
-            marble_row = conn.execute(
-                "SELECT rowid FROM marbles WHERE project='demo' AND local_id=1"
-            ).fetchone()
-            conn.execute(
-                "INSERT INTO escalations (project, marble_id, description, "
-                "status, created_at) VALUES (?, ?, ?, 'open', ?)",
-                ("demo", marble_row["rowid"], "Need decision on X", "2026-05-17"),
-            )
-            conn.commit()
-        finally:
-            conn.close()
-
-        _, stdout, _ = self.run_cli("show", "demo-1")
-        self.assertIn("Open escalations:", stdout)
-        self.assertIn("Need decision on X", stdout)
+        conn.execute("UPDATE escalations SET moved_to = 'demo-7' WHERE rowid = ?", (int(esc_id[4:]),))
+        conn.commit()
+        conn.close()
+        _, stdout, _ = self.run_cli("show", esc_id)
+        self.assertIn("Moved to: demo-7", stdout)
+        self.assertIn("retired", stdout)
 
 
 class TestShowImprovement(ShowTestBase):
     def _create_improvement(
         self, description: str, *, marble: str | None = None, closed: bool = False
     ) -> str:
-        args = ["improve", description]
-        if marble is not None:
-            args.extend(["--marble", marble])
-        _, stdout, _ = self.run_cli(*args)
-        # confirm line: "Recorded improvement imp-N"
-        token = stdout.strip().split()[-1]
-        if closed:
-            self.run_cli("improvement", "close", token)
-        return token
+        return _insert_history("improvements", description, marble=marble, closed=closed, prefix="imp")
 
     def test_show_unlinked_open(self) -> None:
         imp_id = self._create_improvement("Test setup was confusing")
@@ -202,14 +170,7 @@ class TestShowEscalation(ShowTestBase):
     def _create_escalation(
         self, description: str, *, marble: str | None = None, closed: bool = False
     ) -> str:
-        args = ["raise", description]
-        if marble is not None:
-            args.extend(["--marble", marble])
-        _, stdout, _ = self.run_cli(*args)
-        token = stdout.strip().split()[-1]
-        if closed:
-            self.run_cli("escalation", "close", token)
-        return token
+        return _insert_history("escalations", description, marble=marble, closed=closed, prefix="esc")
 
     def test_show_unlinked_open(self) -> None:
         esc_id = self._create_escalation("Need decision")

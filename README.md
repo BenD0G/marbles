@@ -2,8 +2,8 @@
 
 Agent-first issue tracking. A small Python CLI that gives AI agents a snappy,
 unambiguous way to track work on local projects, with rock-solid per-project
-isolation, dependency-aware "what can I start?" queries, and dedicated surfaces
-for friction notes and human escalations.
+isolation, dependency-aware "what can I start?" queries, and a plain-English
+board of the human's big streams of work, worked out from the marbles.
 
 No remote sync. No daemon. No third-party runtime dependencies. One SQLite
 file at `~/.local/share/marbles/marbles.db` holds every project's state.
@@ -134,11 +134,9 @@ config is found, the command errors with a hint to run `marbles init <name>`.
 
 ### Cross-project isolation
 
-The database holds one row per marble (and per improvement/escalation) with an
-explicit `project` column. **Every query filters by the current project** by
-default. There is no way to read or mutate project B's marbles from project A
-without explicit `--all-projects` opt-in (currently supported on
-`improvements` and `escalations` only).
+The database holds one row per marble (and per stream and idea) with an
+explicit `project` column. **Every query filters by the current project.**
+There is no way to read or mutate project B's marbles from project A.
 
 ### Marble IDs
 
@@ -147,8 +145,9 @@ External IDs are `<project>-<n>`:
 - `my-app-1`, `app-engine-42`
 - The counter is **per project**; the prefix encodes which project the marble
   lives in.
-- Improvements are `imp-<n>` and escalations are `esc-<n>` (global counters
-  across all projects).
+- Stations, steps and ideas are `stn-<n>`, `step-<n>` and `idea-<n>` (global
+  counters, checked against the current project). The retired improvements
+  and escalations were `imp-<n>` and `esc-<n>`.
 
 ### Dependencies
 
@@ -172,21 +171,24 @@ Marbles have three states: `open`, `in_progress`, `closed`.
   single conditional `UPDATE ... WHERE status='open'` with a rowcount check,
   so two agents claiming simultaneously can't both succeed.
 
-### Improvements vs escalations
+### Streams: what the human reads
 
-Both are append-only side-tables with the same shape: `description`,
-optional `marble_id`, open/closed status, timestamps.
+The human doesn't read marbles. They follow a few big **streams** on one page
+(`marbles board`): each stream's goal, its **stations** (stages) drawn as a
+line, and at each station a few plain **steps**. A step names the marbles that
+deliver it, and its state is worked out from them every time: done, being
+worked on, waiting on another step, next, or *needs you* (an open, unblocked
+marble with a `--needs-you` line). Ideas raised along the way are kept until
+each gets a fate (taken on, parked, dropped) with a reason.
 
-- **Improvements** (`marbles improve "..."`) are friction notes. When an
-  agent hits a bad pattern, an unclear test setup, or a missing helper, it
-  records an improvement. Review periodically with `marbles improvements`.
-- **Escalations** (`marbles raise "..."`) are things only the human can
-  resolve — a decision, a credential, a design tradeoff. They appear as a
-  header section above every `marbles list` until closed, so they don't get
-  buried.
+Every word the board shows passes a plain-English check on write: short, no
+task ids, paths, code names or unexplained acronyms (`marbles words add` for
+the human's own). Projects that set `"board": {"publish": "<command>"}` in
+`.marbles/config` get the page republished after changes, only when its data
+changed. See DESIGN.md section 7.
 
-Closing either is a single state flip — there is no close-reason field.
-If the resolution matters, edit the description before closing.
+Improvements and escalations are retired: a note goes in the marble's
+description, and what needs the human is a marble with `--needs-you`.
 
 ---
 
@@ -203,10 +205,10 @@ If the resolution matters, edit the description before closing.
 
 | Command | Purpose |
 |---|---|
-| `marbles create <title> [--description ...] [--blocked-by <id> ...]` | Create a marble. `--blocked-by` can be repeated. Validates blockers before any write. |
-| `marbles show <id>` | Full single-record view: fields + deps in both directions + linked open improvements/escalations. |
-| `marbles list [--status {open,in_progress,closed,all}]` | Default shows `open` + `in_progress`. Open escalations are listed above the marble table when any exist. |
-| `marbles update <id> [--title ...] [--description ...]` | Change specific fields. |
+| `marbles create <title> [--description ...] [--blocked-by <id> ...] [--step <step-id>] [--needs-you <plain line>]` | Create a marble. `--blocked-by` can be repeated. Validates blockers before any write. |
+| `marbles show <id>` | Full single-record view: fields + deps in both directions + its stream step and needs-you line. |
+| `marbles list [--status {open,in_progress,closed,all}]` | Default shows `open` + `in_progress`. Open needs-you marbles are listed above the table. |
+| `marbles update <id> [--title ...] [--description ...] [--step <step-id>\|none] [--needs-you <line>\|""]` | Change specific fields. |
 | `marbles close <id> [<id> ...]` | Bulk close. Atomic — if any id is invalid or already closed, no writes happen. |
 | `marbles reopen <id>` | Closed → open. Errors on non-closed marbles. |
 | `marbles claim <id>` | Atomic `open` → `in_progress`. |
@@ -226,30 +228,29 @@ If the resolution matters, edit the description before closing.
 |---|---|
 | `marbles search <query>` | Case-insensitive substring match on title + description. |
 
-### Improvements
+### Streams, needs and ideas
 
 | Command | Purpose |
 |---|---|
-| `marbles improve <description> [--marble <id>]` | Record a friction note. Marble link is optional. |
-| `marbles improvements [--all-projects]` | List open improvements. `--all-projects` annotates each with its project. |
-| `marbles improvement close <imp-id>` | Close an improvement. |
-| `marbles improvement delete <imp-id> [<imp-id> ...]` | Hard-delete one or more improvements. |
-
-### Escalations
-
-| Command | Purpose |
-|---|---|
-| `marbles raise <description> [--marble <id>]` | Escalate to the human. |
-| `marbles escalations [--all-projects]` | List open escalations. |
-| `marbles escalation close <esc-id>` | Close an escalation. |
-| `marbles escalation delete <esc-id> [<esc-id> ...]` | Hard-delete one or more escalations. |
+| `marbles stream add <key> --name <plain> --goal <plain>` | Start a stream (agree it with the human). |
+| `marbles stream list` / `stream show <key>` | Streams with progress; one stream's stations, steps, marbles, needs, ideas and unplaced follow-ups. |
+| `marbles stream now <key> --now … --result … --blocking … --next … --needs-you …` | Rewrite "where we are": five labelled lines (the lead, at a new station, a new result and every handover). |
+| `marbles stream update <key> [--name] [--goal] [--colour] [--status active\|done\|dropped] [--position]` | Change a stream. |
+| `marbles station add <key> "<name>" [--before stn-N]` / `update stn-N` / `rm stn-N` | A stream's stages. |
+| `marbles step add stn-N "<text>" [--note] [--marble <id> ...]` / `update step-N` / `rm step-N` | A station's steps; `--state done\|dropped` only for a step with no marbles. |
+| `marbles needs` | Open needs-you marbles, now or later. |
+| `marbles idea add "<text>" [--stream <key>] [--from <who>]` | Record an idea. |
+| `marbles idea take\|park\|drop <idea-id> --why "<plain>"` / `move` / `reopen`; `marbles ideas [--all]` | Decide and list ideas. |
+| `marbles words [add\|rm <word> ...]` | The plain-English allowlist. |
+| `marbles board [--out <file>] [--json] [--publish]` | Render (or publish) the board page. |
 
 ---
 
 ## Output format
 
 One mode, designed for LLM agents reading bash transcripts: compact,
-label-rich text. **No `--json` flag.** Errors go to stderr with non-zero
+label-rich text. **No `--json` flag** (the one exception is `marbles board
+--json`, the board's data). Errors go to stderr with non-zero
 exit codes.
 
 Single record (`show`, `create`, `claim`, etc.):
@@ -265,11 +266,7 @@ Blocked by: (none)
 Blocks:
   demo-2
 
-Open escalations:
-  esc-1: Need decision on output format
-
-Open improvements:
-  imp-1: Test setup was confusing at first
+Step: step-3 Build the first version; station 'Build', stream cli
 
 Created: 2026-05-17T19:12:20+00:00
 Updated: 2026-05-17T19:12:20+00:00
@@ -279,8 +276,8 @@ Multi-record (`list`, `ready`, `search`, etc.):
 
 ```
 $ marbles list
-Open escalations:
-  esc-1: Need decision on output format
+Needs the human:
+  demo-3: Choose the output format.
 
 ID      STATUS       TITLE
 demo-1  in_progress  Build the CLI
@@ -311,8 +308,9 @@ Empty results print `(none)`.
   machine are safe.
 - No remote sync, no Dolt, no push/pull. To back up your marbles, copy the
   DB file.
-- The `.marbles/config` file in each project root holds just
-  `{"project": "<name>", "version": 1}` and is gitignored.
+- The `.marbles/config` file in each project root holds
+  `{"project": "<name>", "version": 1}` (plus an optional
+  `"board": {"publish": "<command>"}`) and is gitignored.
 
 ---
 
@@ -323,16 +321,17 @@ A typical agent loop looks like:
 ```bash
 marbles ready                        # find work
 marbles claim my-app-3               # take it
-# ... do the work ...
-marbles improve "Test fixtures were confusing because X" --marble my-app-3
+# ... do the work; notes and gotchas go in its description ...
+marbles update my-app-3 --description "... Gotcha: the fixtures share one temp dir."
 marbles close my-app-3
 ```
 
 When stuck on something only the human can resolve:
 
 ```bash
-marbles raise "Need a decision on whether to break API compat" --marble my-app-7
-# Agent moves on or stops; the escalation surfaces at the top of every list.
+marbles create "Decide whether to break API compat" --description "<context>" \
+  --needs-you "Decide: may the new version break old callers?" --step step-4
+# Agent moves on; it shows under "Needs you" on the board and atop every list.
 ```
 
 For multi-agent or parallel work, `marbles claim` is the synchronization
@@ -374,6 +373,5 @@ python3 -m venv .venv
   command if the friction warrants it.
 - **No multi-machine sync.** Marbles are per-machine. If you work across
   machines, you'll have a separate marble store on each.
-- **No "all marbles across projects" view.** Cross-project visibility only
-  applies to improvements and escalations (`--all-projects`). For everything
-  else, you're scoped to the current project — that's by design.
+- **No "all marbles across projects" view.** You're scoped to the current
+  project — that's by design.

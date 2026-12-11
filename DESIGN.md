@@ -12,9 +12,9 @@ workflow. CLI-first. Single local SQLite DB. Python 3, stdlib only.
 - Single local store, queryable, durable, trivial to install
 - Rock-solid per-project isolation: an agent working in project A cannot see or
   mutate project B's marbles without explicit cross-project intent
-- First-class surfaces for the two things bd's `memory` failed to capture:
-  **process improvements** (friction agents noticed while working) and
-  **human escalations** (things that need the human's attention)
+- A plain-English view for the human: **streams** (big goals, their stations
+  and steps) whose progress is worked out from the marbles, published as one
+  page (section 7)
 
 **Non-goals**
 - No remote sync (no Dolt, no push/pull, no multi-machine merge)
@@ -141,37 +141,52 @@ CREATE TABLE deps (
 
 ---
 
-## 7. Improvements & escalations
+## 7. Streams, needs-you and ideas
 
-Two tables, identical shape. Improvements are friction notes (low-stakes
-"this was annoying"). Escalations are things that need the human's eyes.
+The human does not read marbles. They follow a few big **streams** on one
+page. A stream (`streams`: key, plain name, goal, "where we are" with its
+time, colour, status, order) has **stations** (its stages, in order), each
+with a few **steps** (plain text, optional note, order, and a state that is
+`auto` unless set `done` or `dropped` by hand for a step with no marbles).
 
-```sql
-CREATE TABLE improvements (
-    rowid        INTEGER PRIMARY KEY AUTOINCREMENT,
-    project      TEXT NOT NULL,
-    marble_id    INTEGER,             -- nullable; FK to marbles.rowid
-    description  TEXT NOT NULL,       -- the body
-    status       TEXT NOT NULL DEFAULT 'open'
-                 CHECK (status IN ('open', 'closed')),
-    created_at   TEXT NOT NULL,
-    closed_at    TEXT,
-    FOREIGN KEY (marble_id) REFERENCES marbles (rowid)
-);
-CREATE INDEX idx_improvements_project_status ON improvements (project, status);
+- `marbles.step_id` puts a marble under a step (at most one).
+- A step's marbles are its own plus, walking blockers, the open marbles they
+  wait on that no other step claims (closed blockers count, the walk stops
+  there). A blocker under another step makes this step *wait* on that one.
+- A step's state is worked out on every read, first match wins: done or
+  dropped by hand; *you* (an open, unblocked marble needs the human); done
+  (all its marbles closed); doing (one is in progress); waits (on another
+  step); next.
+- `marbles.needs_you` is the one-line plain version of what the human must
+  do. It counts as "needs you" only once nothing blocks the marble; before
+  that it is the human's *later*.
+- `ideas` (plain text, who raised it, stream or unsorted, fate
+  new/taken/parked/dropped, a plain reason) keep every idea until decided.
+- `plain_words` is the project's allowlist for the plain-English check.
 
-CREATE TABLE escalations (
-    -- same columns as improvements
-);
-CREATE INDEX idx_escalations_project_status ON escalations (project, status);
-```
+Every plain field goes through `marbles.plain.check` on write: word limits
+(5 for names, 10 for a step, 15 for notes and ideas, 20 for a needs-you
+line, 25 for a goal, sentences under 20), and no task ids, PR numbers, file
+paths, code symbols, camel or Pascal case, hashes, letter-and-digit codes or
+acronyms outside the allowlist.
 
-- `marble_id` is **optional**: improvements/escalations can stand alone.
-- Open/closed lifecycle. Closing is a single state flip — no `closed_reason`.
-- **Both tables are project-scoped** by the `project` column — same isolation
-  guarantee as marbles.
-- Cross-project review uses dedicated commands: `marbles improvements --all-projects`
-  and `marbles escalations --all-projects`.
+"Where we are" is five labelled lines, stored as `Label: text` lines
+(`plain.NOW_LINES`: Now, Result, Blocking, Next, Needs you), each at most 16
+words and 60 in all, always all five. Readers tested on free paragraphs
+missed whether they were needed and what came next; fixed labels put each
+answer in the same place. The board shows them as a labelled list (older free
+text as a paragraph).
+
+`marbles board` renders the page (`board.html`, data inline as JSON). A
+project opts into publishing with `"board": {"publish": "<command>"}` in its
+`.marbles/config`; after any changing command, marbles starts one detached,
+delayed `board --auto`, which runs the command with the page's path only if
+the data changed since the last publish.
+
+**Retired: improvements and escalations.** Nobody read them back, and the
+choice between three kinds of record made filing harder. Their tables stay
+as history (`show imp-N` / `esc-N`); `escalations.moved_to` names the marble
+an open escalation became. The old commands print what to do instead.
 
 ---
 
@@ -183,9 +198,9 @@ CREATE INDEX idx_escalations_project_status ON escalations (project, status);
 
 ### Marbles
 - `marbles create <title> [--description ...] [--blocked-by <id> ...]` — new marble; deps can be set inline
-- `marbles list [--status open|in_progress|closed|all]` — defaults to open+in_progress; if there are open escalations, lists them first
+- `marbles list [--status open|in_progress|closed|all]` — defaults to open+in_progress; open needs-you marbles are listed first
 - `marbles ready` — open marbles whose `blocked_by` set is fully closed
-- `marbles show <id>` — full marble view: fields, deps, linked improvements/escalations
+- `marbles show <id>` — full marble view: fields, deps, its stream step and needs-you line
 - `marbles claim <id>` — atomic `open → in_progress` (errors if already claimed)
 - `marbles update <id> [--title ...] [--description ...]`
 - `marbles close <id> [<id> ...]` — bulk close supported; no reason field
@@ -196,20 +211,21 @@ CREATE INDEX idx_escalations_project_status ON escalations (project, status);
 - `marbles dep add <marble> <blocked-by>` — add edge
 - `marbles dep rm <marble> <blocked-by>` — remove edge
 
-### Improvements
-- `marbles improve "<text>" [--marble <id>]` — record an improvement
-- `marbles improvements [--all-projects]` — list open
-- `marbles improvement close <improvement-id>`
-
-### Escalations
-- `marbles raise "<text>" [--marble <id>]` — escalate to human
-- `marbles escalations [--all-projects]` — list open
-- `marbles escalation close <escalation-id>`
+### Streams
+- `marbles stream add <key> --name ... --goal ...` / `list` / `show <key>` / `now <key> "<text>"` / `update <key> ...`
+- `marbles station add <stream> "<name>" [--before stn-N]` / `update stn-N` / `rm stn-N`
+- `marbles step add stn-N "<text>" [--note ...] [--marble <id> ...]` / `update step-N [--text|--note|--state|--station|--before]` / `rm step-N`
+- `marbles create|update <id> --step step-N` (or `--step none`), `--needs-you "<plain line>"` (`""` clears)
+- `marbles needs` — open needs-you marbles, now or later
+- `marbles idea add "<text>" [--stream <key>] [--from <who>]` / `take|park|drop <id> --why ...` / `move` / `reopen`; `marbles ideas`
+- `marbles words [add|rm <word> ...]` — the plain-English allowlist
+- `marbles board [--out <file>] [--json] [--publish]`
 
 ### Output format
 
 One mode for everything — a compact, label-rich text format designed for LLM
-agents reading bash transcripts. No `--json` flag. No alternate formats.
+agents reading bash transcripts. No `--json` flag (except `board --json`, the
+board's data). No alternate formats.
 
 - **Single record** (`show`, `create`, `claim`): `key: value` lines with the
   marble's external ID and status on the first line.
@@ -223,7 +239,7 @@ agents reading bash transcripts. No `--json` flag. No alternate formats.
   Created: 2026-05-17T10:30:00Z
   Updated: 2026-05-17T10:30:00Z
   ```
-- **Multi record** (`list`, `ready`, `search`, `improvements`, `escalations`):
+- **Multi record** (`list`, `ready`, `search`, `needs`, `ideas`, `stream list`):
   aligned columnar output.
   ```
   ID            STATUS        TITLE
@@ -241,9 +257,9 @@ agents reading bash transcripts. No `--json` flag. No alternate formats.
 ## 9. ID conventions
 
 - **Marble IDs:** `<project>-<n>`, e.g. `marbles-1`. Local counter per project.
-- **Improvement IDs:** `imp-<global-rowid>`, e.g. `imp-17`. Global counter
-  because improvements may be reviewed across projects.
-- **Escalation IDs:** `esc-<global-rowid>`, e.g. `esc-3`.
+- **Station, step and idea IDs:** `stn-<n>`, `step-<n>`, `idea-<n>` (global
+  rowids, checked against the current project).
+- **Retired:** `imp-<n>` and `esc-<n>` (history only).
 - Internally the DB uses surrogate `rowid` keys; the prefixed form is what the
   CLI shows and accepts.
 

@@ -15,3 +15,6 @@ marbles = "marbles.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+marbles = ["board.html"]

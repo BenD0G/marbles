@@ -14,7 +14,7 @@ import os
 import sqlite3
 from pathlib import Path
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 MIGRATIONS: dict[int, str] = {
     1: """
@@ -92,6 +92,79 @@ MIGRATIONS: dict[int, str] = {
     """,
     3: """
     ALTER TABLE marbles DROP COLUMN filepaths;
+    """,
+    # Streams: the plain-English layer over marbles. A stream is a big goal,
+    # its stations are the stages to it, its steps are the few things to do
+    # at each station. A marble belongs to at most one step (step_id); a step's
+    # state is worked out from its marbles. needs_you holds the one-line plain
+    # version of what the human must do, on an ordinary marble. Improvements
+    # and escalations are retired: their tables stay as history, and an
+    # escalation that was moved to a needs-you marble records it in moved_to.
+    4: """
+    CREATE TABLE streams (
+        rowid       INTEGER PRIMARY KEY AUTOINCREMENT,
+        project     TEXT NOT NULL,
+        key         TEXT NOT NULL,
+        name        TEXT NOT NULL,
+        goal        TEXT NOT NULL DEFAULT '',
+        now         TEXT NOT NULL DEFAULT '',
+        now_at      TEXT,
+        colour      TEXT NOT NULL DEFAULT '',
+        status      TEXT NOT NULL DEFAULT 'active'
+                    CHECK (status IN ('active', 'done', 'dropped')),
+        position    INTEGER NOT NULL DEFAULT 0,
+        created_at  TEXT NOT NULL,
+        updated_at  TEXT NOT NULL,
+        UNIQUE (project, key)
+    );
+
+    CREATE TABLE stations (
+        rowid       INTEGER PRIMARY KEY AUTOINCREMENT,
+        stream_id   INTEGER NOT NULL REFERENCES streams (rowid),
+        name        TEXT NOT NULL,
+        position    INTEGER NOT NULL,
+        created_at  TEXT NOT NULL
+    );
+
+    CREATE TABLE steps (
+        rowid       INTEGER PRIMARY KEY AUTOINCREMENT,
+        station_id  INTEGER NOT NULL REFERENCES stations (rowid),
+        text        TEXT NOT NULL,
+        note        TEXT NOT NULL DEFAULT '',
+        state       TEXT NOT NULL DEFAULT 'auto'
+                    CHECK (state IN ('auto', 'done', 'dropped')),
+        position    INTEGER NOT NULL,
+        created_at  TEXT NOT NULL,
+        updated_at  TEXT NOT NULL,
+        done_at     TEXT
+    );
+
+    CREATE TABLE ideas (
+        rowid       INTEGER PRIMARY KEY AUTOINCREMENT,
+        project     TEXT NOT NULL,
+        stream_id   INTEGER REFERENCES streams (rowid),
+        text        TEXT NOT NULL,
+        origin      TEXT NOT NULL DEFAULT '',
+        fate        TEXT NOT NULL DEFAULT 'new'
+                    CHECK (fate IN ('new', 'taken', 'parked', 'dropped')),
+        why         TEXT NOT NULL DEFAULT '',
+        step_id     INTEGER REFERENCES steps (rowid),
+        source      TEXT NOT NULL DEFAULT '',
+        created_at  TEXT NOT NULL,
+        decided_at  TEXT
+    );
+
+    CREATE INDEX idx_ideas_project ON ideas (project, fate);
+
+    CREATE TABLE plain_words (
+        project     TEXT NOT NULL,
+        word        TEXT NOT NULL,
+        PRIMARY KEY (project, word)
+    );
+
+    ALTER TABLE marbles ADD COLUMN step_id INTEGER REFERENCES steps (rowid);
+    ALTER TABLE marbles ADD COLUMN needs_you TEXT;
+    ALTER TABLE escalations ADD COLUMN moved_to TEXT;
     """,
 }
 

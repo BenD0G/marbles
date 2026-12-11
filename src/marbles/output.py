@@ -19,10 +19,13 @@ def render_marble(
     *,
     blocked_by: Iterable[str] = (),
     blocks: Iterable[str] = (),
-    improvements: Iterable[dict] = (),
-    escalations: Iterable[dict] = (),
+    place: Iterable[str] = (),
 ) -> str:
-    """Render a single marble's full state."""
+    """Render a single marble's full state.
+
+    `place` lines say where it sits on the board: its stream step, and the
+    plain line if it needs the human.
+    """
     parts: list[str] = []
     parts.append(f"{marble['id']} [{marble['status']}] {marble['title']}")
     parts.append("")
@@ -31,25 +34,10 @@ def render_marble(
     parts.append(_list_block("Blocked by", blocked_by))
     parts.append(_list_block("Blocks", blocks))
 
-    escalations = list(escalations)
-    if escalations:
+    place = list(place)
+    if place:
         parts.append("")
-        parts.append(
-            _list_block(
-                "Open escalations",
-                [f"{e['id']}: {e['description']}" for e in escalations],
-            )
-        )
-
-    improvements = list(improvements)
-    if improvements:
-        parts.append("")
-        parts.append(
-            _list_block(
-                "Open improvements",
-                [f"{i['id']}: {i['description']}" for i in improvements],
-            )
-        )
+        parts.extend(place)
 
     parts.append("")
     parts.append(f"Created: {marble['created_at']}")
@@ -103,10 +91,12 @@ def confirm(verb: str, target: str, suffix: str = "") -> str:
 
 
 def _render_attached_item(item: dict) -> str:
-    parts = [f"{item['id']} [{item['status']}]"]
+    parts = [f"{item['id']} [{item['status']}] (retired: history only)"]
     parts.append(f"Description: {item['description']}")
     marble_ref = item.get("marble_id_external")
     parts.append(f"Marble: {marble_ref if marble_ref else _NONE}")
+    if item.get("moved_to"):
+        parts.append(f"Moved to: {item['moved_to']}")
     parts.append(f"Created: {item['created_at']}")
     if item.get("closed_at"):
         parts.append(f"Closed:  {item['closed_at']}")
