@@ -73,16 +73,6 @@ class TestRenderMarble(unittest.TestCase):
         self.assertIn("[closed]", closed_result)
         self.assertIn("Closed:  2026-05-18T00:00:00Z", closed_result)
 
-    def test_escalations_section_appears_when_present(self) -> None:
-        escs = [{"id": "esc-1", "description": "Need decision on X"}]
-        result = render_marble(SAMPLE_MARBLE, escalations=escs)
-        self.assertIn("Open escalations:\n  esc-1: Need decision on X", result)
-
-    def test_improvements_section_appears_when_present(self) -> None:
-        imps = [{"id": "imp-3", "description": "Test setup confusing"}]
-        result = render_marble(SAMPLE_MARBLE, improvements=imps)
-        self.assertIn("Open improvements:\n  imp-3: Test setup confusing", result)
-
     def test_multiline_description_indented(self) -> None:
         result = render_marble({**SAMPLE_MARBLE, "description": "Line one\nLine two"})
         self.assertIn("Description:\n  Line one\n  Line two", result)

@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Streams</title>
+<meta name="claude:search" content="A board of the big pieces of work running at once, drawn like a transit map: each stream is a coloured line and its stages are stations, with a marker on where each one is now. Selecting a stream shows its steps, what needs a person's decision, the ideas raised along the way and what happened lately. A project roadmap or stream tracker.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a status board one person glances at several times a day
+   IDEA a transit route map: each stream is a line, its stages are stations
+   PICTURE every stream's line, filled up to the station it has reached
+   COLOUR white or near-black ground, black ink, one colour per line, signal red only for "needs you"
+   TYPE Inter Tight 700 for names and titles, Inter for text
+   LAYOUT title and counts across the top, the map full width, then route on the left and needs/ideas on the right; one column on a phone
+   Made by `marbles board` from the marbles database: edit marbles, not this page. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1011);--ink:light-dark(#121314,#ececec);--mute:light-dark(#5b6066,#a2a7ad);--rule:light-dark(#e2e4e7,#2a2d31);--soft:light-dark(#f4f5f7,#181a1d);--you:light-dark(#d6001c,#ff4d5e);--st:light-dark(#ffffff,#0f1011)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,system-ui,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
+h1{font-size:clamp(32px,5vw,46px)}
+h2{font-size:22px}
+h3{font-size:17px}
+.band{padding-block:clamp(20px,3vw,40px);padding-inline:max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:flex-end;justify-content:space-between;border-bottom:3px solid var(--ink);padding-bottom:14px}
+.counts{display:flex;flex-wrap:wrap;gap:8px 28px}
+.counts div{display:flex;flex-direction:column}
+.counts b{font:700 30px/1 "Inter Tight",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.counts span{font-size:13px;color:var(--mute)}
+.counts .you b{color:var(--you)}
+.row{display:grid;grid-template-columns:minmax(0,230px) minmax(0,1fr);gap:8px 28px;padding:18px 0 14px;border-bottom:1px solid var(--rule);cursor:pointer;align-items:start}
+.row:hover .nm strong{text-decoration:underline}
+.row.on{background:linear-gradient(90deg,var(--soft),transparent 80%)}
+.nm{display:flex;gap:10px;align-items:flex-start;background:none;border:0;padding:4px 0 0 6px;color:inherit;font:inherit;text-align:left;cursor:pointer;min-height:44px}
+.nm:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.chip{flex:none;width:14px;height:14px;border-radius:3px;margin-top:4px}
+.nm strong{display:block;font:700 18px/1.2 "Inter Tight",sans-serif}
+.nm small{display:block;color:var(--mute);font-size:13px;line-height:1.35;margin-top:2px}
+.track{position:relative;height:84px;margin-inline:10px 70px}
+.tb,.tf{position:absolute;top:14px;height:8px;border-radius:4px;left:0}
+.tb{right:0}
+.stn{position:absolute;top:18px;width:22px;height:22px;border-radius:50%;transform:translate(-50%,-50%);background:var(--st);border:4px solid var(--c)}
+.stn.done{background:var(--c)}
+.stn.now{width:30px;height:30px;border-width:6px}
+.stn.now::after{content:"";position:absolute;inset:-10px;border-radius:50%;border:2px solid var(--c);animation:ping 2.4s ease-out infinite}
+.stn.you{border-color:var(--you)}
+@keyframes ping{from{opacity:.7;transform:scale(.7)}to{opacity:0;transform:scale(1.4)}}
+@media (prefers-reduced-motion:reduce){.stn.now::after{animation:none;opacity:.5}}
+.lab{position:absolute;top:40px;width:112px;transform:translateX(-50%);text-align:center;font-size:13px;line-height:1.25;color:var(--mute)}
+.lab.first{transform:none;text-align:left;margin-left:-11px}
+.lab.last{transform:translateX(-100%);text-align:right;margin-left:11px}
+.lab.now{color:var(--ink);font-weight:600}
+.lab.you{color:var(--you);font-weight:600}
+.blank{position:absolute;top:14px;left:0;right:0;border-top:3px dashed var(--c);opacity:.55}
+.blanktxt{position:absolute;top:30px;left:0;font-size:13px;color:var(--mute)}
+.grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:40px;align-items:start}
+.goal{font:600 20px/1.35 "Inter Tight",sans-serif;margin:6px 0 4px;max-width:34em}
+.nowbox{margin:16px 0 26px;padding:14px 16px;background:var(--soft);border-radius:8px}
+.nowbox p{margin:0;max-width:40em}
+.stamp{font-size:13px;color:var(--mute);margin-top:6px!important}
+.stamp.stale{color:var(--you)}
+.route{position:relative;padding-left:44px}
+.route::before{content:"";position:absolute;left:13px;top:10px;bottom:16px;width:8px;border-radius:4px;background:color-mix(in srgb,var(--c) 22%,var(--bg))}
+.stop{position:relative;padding-bottom:22px}
+.stop::before{content:"";position:absolute;left:-31px;top:10px;bottom:-10px;width:8px;border-radius:4px;background:var(--c);display:none}
+.stop.done::before{display:block}
+.stop>.dot{position:absolute;left:-44px;top:0;width:34px;height:34px;border-radius:50%;background:var(--st);border:5px solid var(--c);z-index:1}
+.stop.done>.dot{background:var(--c)}
+.stop.now>.dot{border-width:8px}
+.stop.you>.dot{border-color:var(--you)}
+.stop h3{padding-top:6px}
+.stop h3 span{font:500 13px Inter,sans-serif;color:var(--mute);margin-left:8px;letter-spacing:0}
+ul.steps{list-style:none;margin:8px 0 0;padding:0}
+ul.steps li{display:grid;grid-template-columns:18px minmax(0,1fr);gap:8px;padding:3px 0;font-size:15.5px}
+ul.steps li i{width:12px;height:12px;border-radius:50%;margin-top:6px;border:2px solid var(--mute)}
+li.s-done,li.s-dropped{color:var(--mute)}
+li.s-dropped>span>span:first-child{text-decoration:line-through}
+li.s-done i{background:var(--mute);border-color:var(--mute)}
+li.s-dropped i{border-color:var(--rule)}
+li.s-doing i{border-color:var(--c);background:conic-gradient(var(--c) 0 50%,transparent 0)}
+li.s-doing{font-weight:600}
+li.s-wait i{border-style:dashed}
+li.s-you i{border-color:var(--you);background:var(--you);border-radius:2px}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:0 6px;border-radius:3px;margin-left:6px;white-space:nowrap;vertical-align:1px}
+.tag.you{background:var(--you);color:#fff}
+.tag.wait{border:1px solid var(--rule);color:var(--mute)}
+.note{display:block;font-size:13.5px;color:var(--mute);font-weight:400}
+.note.stale{color:var(--you)}
+.side>section{padding-bottom:26px;margin-bottom:22px;border-bottom:1px solid var(--rule)}
+.side h2{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.n{font:700 13px/1 Inter,sans-serif;min-width:24px;height:24px;border-radius:12px;display:inline-grid;place-items:center;padding:0 7px;background:var(--soft);color:var(--ink)}
+.n.you{background:var(--you);color:#fff}
+.items{list-style:none;margin:0;padding:0}
+.items li{padding:8px 0;border-top:1px solid var(--rule);font-size:15.5px}
+.items li:first-child{border-top:0}
+.meta{display:block;font-size:13px;color:var(--mute)}
+.fate{font-size:12px;font-weight:600;padding:1px 7px;border-radius:3px;white-space:nowrap;margin-right:6px}
+.f-new{background:var(--ink);color:var(--bg)}
+.f-taken{background:color-mix(in srgb,var(--c) 22%,var(--bg))}
+.f-parked{border:1px solid var(--rule);color:var(--mute)}
+.f-dropped{border:1px solid var(--rule);color:var(--mute);text-decoration:line-through}
+.lately{list-style:none;margin:0;padding:0}
+.lately li{display:grid;grid-template-columns:4.6em minmax(0,1fr);gap:10px;padding:5px 0;font-size:15px}
+.lately time{color:var(--mute);font-size:13.5px;white-space:nowrap;padding-top:1px}
+.empty{color:var(--mute);font-size:15px;margin:0}
+.foot{font-size:13px;color:var(--mute);border-top:1px solid var(--rule);padding-top:12px}
+.foot p{margin:0 0 6px}
+@media (max-width:900px){.row{grid-template-columns:minmax(0,1fr)}.track{margin-inline:16px}.grid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:600px){.lab{display:none}.lab.now,.lab.you{display:block}.track{height:70px}.counts b{font-size:24px}}
+</style>
+</head>
+<body>
+<div class="band"><div class="wrap">
+  <header class="top">
+    <h1>Streams</h1>
+    <div class="counts" id="counts"></div>
+  </header>
+  <div class="map" id="map" role="list" aria-label="Streams"></div>
+</div></div>
+
+<div class="band" style="padding-top:8px"><div class="wrap grid" id="detail"></div></div>
+
+<div class="band" style="padding-top:0"><div class="wrap foot" id="foot"></div></div>
+
+<script type="application/json" id="data">/*BOARD_DATA*/null</script>
+<script>
+{
+const D = JSON.parse(document.getElementById('data').textContent) || {streams: [], finished: [], needs_loose: [], unsorted: [], words: []};
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const colourOk = c => /^#[0-9a-fA-F]{3,8}$/.test(c || '') ? c : '#555';
+const DAY = 86400000;
+const when = iso => iso ? new Date(iso) : null;
+const day = iso => iso ? when(iso).toLocaleDateString('en-GB', {day: 'numeric', month: 'short', timeZone: 'Europe/London'}) : '';
+const stamp = iso => iso ? when(iso).toLocaleString('en-GB', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London'}) : '';
+const daysAgo = iso => iso ? Math.floor((Date.now() - when(iso).getTime()) / DAY) : null;
+const ago = iso => { const d = daysAgo(iso); return d === null ? '' : d <= 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`; };
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+const nowIndex = st => { const i = st.findIndex(s => s.status !== 'done'); return i < 0 ? st.length - 1 : i; };
+const allNeeds = () => D.streams.reduce((a, s) => a + s.needs.length, 0) + D.needs_loose.filter(x => x.ready).length;
+const newIdeas = () => D.streams.reduce((a, s) => a + s.ideas.filter(i => i.fate === 'new').length, 0) + D.unsorted.length;
+
+const counts = () => {
+  const mapped = D.streams.filter(s => s.stations.length).length;
+  document.getElementById('counts').innerHTML = [
+    [D.streams.length, `streams, ${mapped} mapped`, ''],
+    [allNeeds(), 'need you', allNeeds() ? 'you' : ''],
+    [newIdeas(), 'ideas not yet decided', ''],
+    [stamp(D.generated_at), 'as of', '']
+  ].map(([b, t, c]) => `<div class="${c}"><b>${esc(b)}</b><span>${esc(t)}</span></div>`).join('');
+};
+
+const mapRow = s => {
+  const c = colourOk(s.colour), n = s.stations.length;
+  let track;
+  if (!n) {
+    track = `<div class="blank"></div><div class="blanktxt">Stations not agreed yet.</div>`;
+  } else {
+    const ni = nowIndex(s.stations);
+    const pos = i => n === 1 ? 0 : (i / (n - 1)) * 100;
+    const allDone = s.stations.every(st => st.status === 'done');
+    track = `<div class="tb" style="background:color-mix(in srgb,${c} 22%,var(--bg))"></div>` +
+      `<div class="tf" style="width:${allDone ? 100 : pos(ni)}%;background:${c}"></div>` +
+      s.stations.map((st, i) => {
+        const cls = i === 0 ? ' first' : i === n - 1 ? ' last' : '';
+        const lab = st.status === 'now' || st.status === 'you' ? st.status : '';
+        return `<div class="stn ${esc(st.status)}" style="left:${pos(i)}%" title="${esc(st.name)}"></div>` +
+          `<div class="lab ${lab}${cls}" style="left:${pos(i)}%">${esc(st.name)}</div>`;
+      }).join('');
+  }
+  return `<div class="row" role="listitem" data-key="${esc(s.key)}" style="--c:${c}">
+    <button class="nm" aria-label="Show ${esc(s.name)}"><span class="chip" style="background:${c}"></span>
+      <span><strong>${esc(s.name)}</strong><small>${esc(s.goal)}</small></span></button>
+    <div class="track">${track}</div></div>`;
+};
+
+const TAG = {you: '<span class="tag you">You</span>', wait: '<span class="tag wait">Waiting</span>'};
+const stepLine = x => {
+  const ids = [...x.marbles, ...x.rolled_up].join(', ');
+  const notes = [];
+  if (x.note) notes.push(`<span class="note">${esc(x.note)}</span>`);
+  if (x.status === 'wait' && x.waits_on.length) notes.push(`<span class="note">Waits on: ${esc(x.waits_on.join('; '))}</span>`);
+  if (x.status === 'doing' && daysAgo(x.quiet_since) >= 3) notes.push(`<span class="note stale">No change for ${daysAgo(x.quiet_since)} days.</span>`);
+  if (x.status === 'done' && x.done_at) notes.push(`<span class="note">Done ${esc(day(x.done_at))}.</span>`);
+  const later = x.yours_later && x.status !== 'you' ? '<span class="tag wait">Yours later</span>' : '';
+  return `<li class="s-${esc(x.status)}" title="${esc(ids)}"><i></i><span><span>${esc(x.text)}</span>${TAG[x.status] || ''}${later}${notes.join('')}</span></li>`;
+};
+
+const detail = s => {
+  const c = colourOk(s.colour);
+  let left = `<h2>${esc(s.name)}</h2><p class="goal">${esc(s.goal)}</p>`;
+  if (s.now) {
+    const stale = daysAgo(s.now_at) >= 3 || s.closed_since_now >= 5;
+    left += `<div class="nowbox"><p>${esc(s.now)}</p><p class="stamp${stale ? ' stale' : ''}">Written ${esc(ago(s.now_at))}${s.closed_since_now ? `; ${plural(s.closed_since_now, 'task')} finished since` : ''}.</p></div>`;
+  } else {
+    left += `<div class="nowbox"><p>Not written yet.</p></div>`;
+  }
+  if (!s.stations.length) {
+    left += `<p class="empty">The stations from here to the goal are still to be agreed with you.</p>`;
+  } else {
+    left += `<div class="route">` + s.stations.map(st => {
+      const live = st.steps.filter(x => x.status !== 'dropped');
+      const done = live.filter(x => x.status === 'done').length;
+      return `<div class="stop ${esc(st.status)}"><div class="dot"></div>
+        <h3>${esc(st.name)}<span>${done} of ${live.length} done</span></h3>
+        <ul class="steps">${st.steps.map(stepLine).join('')}</ul></div>`;
+    }).join('') + `</div>`;
+    if (s.loose) left += `<p class="meta">${plural(s.loose, 'newer task')} not yet placed under a step.</p>`;
+  }
+  const needLine = x => `<li title="${esc(x.id)}">${esc(x.text)}<span class="meta">${x.ready ? `Since ${esc(day(x.since))}` : `After: ${esc(x.after.join('; ') || 'other work')}`}</span></li>`;
+  const needs = (s.needs.length
+    ? `<ul class="items">${s.needs.map(needLine).join('')}</ul>`
+    : `<p class="empty">Nothing right now.</p>`) +
+    (s.later.length ? `<h3 style="margin:14px 0 4px">Later</h3><ul class="items">${s.later.map(needLine).join('')}</ul>` : '');
+  const words = {new: 'New', taken: 'Taken on', parked: 'Parked', dropped: 'Dropped'};
+  const ideaLine = x => `<li title="${esc(x.id)}"><span class="fate f-${esc(x.fate)}">${esc(words[x.fate] || x.fate)}</span>${esc(x.text)}<span class="meta">${esc([x.origin, day(x.at)].filter(Boolean).join(', '))}.${x.why ? ' ' + esc(x.why) : ''}</span></li>`;
+  const ideas = s.ideas.length ? `<ul class="items">${s.ideas.map(ideaLine).join('')}</ul>` : `<p class="empty">None yet.</p>`;
+  const lately = s.lately.length
+    ? `<ul class="lately">${s.lately.map(x => `<li><time>${esc(day(x.at))}</time><span>${esc(x.text)}</span></li>`).join('')}</ul>`
+    : `<p class="empty">Nothing in the last month.</p>`;
+  let side = `<section><h2>Needs you <span class="n ${s.needs.length ? 'you' : ''}">${s.needs.length}</span></h2>${needs}</section>
+    <section><h2>Ideas <span class="n">${s.ideas.length}</span></h2>${ideas}</section>
+    <section><h2>Lately</h2>${lately}</section>`;
+  if (D.needs_loose.length) {
+    const nowN = D.needs_loose.filter(x => x.ready).length;
+    side += `<section><h2>Needs you, in no stream <span class="n ${nowN ? 'you' : ''}">${nowN}</span></h2>
+    <ul class="items">${D.needs_loose.map(needLine).join('')}</ul></section>`;
+  }
+  if (D.unsorted.length) side += `<section><h2>Ideas, not yet sorted <span class="n">${D.unsorted.length}</span></h2>
+    <ul class="items">${D.unsorted.map(ideaLine).join('')}</ul></section>`;
+  return `<div style="--c:${c}">${left}</div><aside class="side" style="--c:${c}">${side}</aside>`;
+};
+
+const foot = () => {
+  const parts = [];
+  if (D.finished.length) parts.push(`Finished or dropped: ${esc(D.finished.map(f => `${f.name} (${f.status})`).join(', '))}.`);
+  if (D.words.length) parts.push(`Short words allowed on this board: ${esc(D.words.join(', '))}.`);
+  parts.push('Made from the agents\' tasks. Progress is worked out from them, never typed by hand.');
+  document.getElementById('foot').innerHTML = parts.map(p => `<p>${p}</p>`).join('');
+};
+
+const show = () => {
+  const box = document.getElementById('detail');
+  if (!D.streams.length) { box.innerHTML = '<p class="empty">No streams yet.</p>'; return; }
+  const want = location.hash.slice(1);
+  const s = D.streams.find(x => x.key === want) || D.streams[0];
+  document.querySelectorAll('.row').forEach(r => r.classList.toggle('on', r.dataset.key === s.key));
+  box.innerHTML = detail(s);
+};
+
+counts();
+document.getElementById('map').innerHTML = D.streams.map(mapRow).join('');
+document.getElementById('map').addEventListener('click', e => {
+  const r = e.target.closest('.row');
+  if (r) location.hash = r.dataset.key;
+});
+window.addEventListener('hashchange', show);
+show();
+foot();
+}
+</script>
+</body>
+</html>

@@ -11,11 +11,12 @@ from __future__ import annotations
 import argparse
 import sys
 
-from marbles import config, db, output
+from marbles import config, db, output, streams
 from marbles.ids import (
     format_escalation_id,
     format_improvement_id,
     format_marble_id,
+    format_step_id,
     parse_escalation_id,
     parse_improvement_id,
     parse_marble_id,
@@ -97,31 +98,7 @@ def _show_marble(raw: str, project: str) -> int:
             )
         ]
 
-        improvements = [
-            {
-                "id": format_improvement_id(r["rowid"]),
-                "description": r["description"],
-            }
-            for r in conn.execute(
-                "SELECT rowid, description FROM improvements "
-                "WHERE marble_id = ? AND status = 'open' "
-                "ORDER BY rowid",
-                (row["rowid"],),
-            )
-        ]
-
-        escalations = [
-            {
-                "id": format_escalation_id(r["rowid"]),
-                "description": r["description"],
-            }
-            for r in conn.execute(
-                "SELECT rowid, description FROM escalations "
-                "WHERE marble_id = ? AND status = 'open' "
-                "ORDER BY rowid",
-                (row["rowid"],),
-            )
-        ]
+        place = _place(conn, project, local_id)
     finally:
         conn.close()
 
@@ -130,11 +107,30 @@ def _show_marble(raw: str, project: str) -> int:
             marble,
             blocked_by=blocked_by,
             blocks=blocks,
-            improvements=improvements,
-            escalations=escalations,
+            place=place,
         )
     )
     return 0
+
+
+def _place(conn, project: str, local_id: int) -> list[str]:
+    """Where the marble sits on the board, for agents filing follow-ups."""
+    board = streams.Board(conn, project)
+    row = board.marbles[local_id]
+    lines = []
+    for sid in board.marble_steps.get(local_id, ()):
+        step = board.step_by_id[sid]
+        station = board.station_by_id[step["station_id"]]
+        stream = board.stream_by_id[station["stream_id"]]
+        how = "" if sid == row["step_id"] else " (through what it blocks)"
+        lines.append(
+            f"Step: {format_step_id(sid)} {step['text']}{how}; station {station['name']!r}, stream {stream['key']}"
+        )
+    if not lines:
+        lines.append("Step: (none)")
+    if row["needs_you"]:
+        lines.append(f"Needs the human: {row['needs_you']}")
+    return lines
 
 
 def _show_improvement(raw: str, project: str) -> int:
@@ -178,9 +174,10 @@ def _show_side_item(
 
     conn = db.connect()
     try:
+        moved = ", moved_to" if table == "escalations" else ""
         row = conn.execute(
             f"SELECT rowid, project, marble_id, description, status, "
-            f"created_at, closed_at FROM {table} WHERE rowid = ?",
+            f"created_at, closed_at{moved} FROM {table} WHERE rowid = ?",
             (rowid,),
         ).fetchone()
         if row is None:
@@ -210,6 +207,7 @@ def _show_side_item(
         "marble_id_external": marble_ref,
         "created_at": row["created_at"],
         "closed_at": row["closed_at"],
+        "moved_to": row["moved_to"] if "moved_to" in row.keys() else None,
     }
     print(render(item))
     return 0

@@ -4,7 +4,8 @@
   ``app-engine-42``). Project names may contain dashes, so we
   rpartition on the trailing dash and treat the suffix as the local id.
 - Improvements: ``imp-<rowid>``.
-- Escalations: ``esc-<rowid>``.
+- Escalations: ``esc-<rowid>`` (retired; shown as history only).
+- Stations: ``stn-<rowid>``. Steps: ``step-<rowid>``. Ideas: ``idea-<rowid>``.
 """
 
 from __future__ import annotations
@@ -42,6 +43,30 @@ def format_escalation_id(rowid: int) -> str:
 
 def parse_escalation_id(value: str) -> int:
     return _parse_prefixed(value, "esc")
+
+
+def format_station_id(rowid: int) -> str:
+    return f"stn-{rowid}"
+
+
+def parse_station_id(value: str) -> int:
+    return _parse_prefixed(value, "stn")
+
+
+def format_step_id(rowid: int) -> str:
+    return f"step-{rowid}"
+
+
+def parse_step_id(value: str) -> int:
+    return _parse_prefixed(value, "step")
+
+
+def format_idea_id(rowid: int) -> str:
+    return f"idea-{rowid}"
+
+
+def parse_idea_id(value: str) -> int:
+    return _parse_prefixed(value, "idea")
 
 
 def _parse_prefixed(value: str, prefix: str) -> int:
