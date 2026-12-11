@@ -26,6 +26,23 @@ def _set_status(local_id: int, status: str) -> None:
         conn.close()
 
 
+NOW = [
+    "--now", "paper trading v2 since 10 December.",
+    "--result", "4 to 9 December, 31% a year above today's model at $40k.",
+    "--blocking", "restarts lose some inputs for up to 2 hours.",
+    "--next", "a week of paper trading, then a full re-test.",
+    "--needs-you", "nothing yet; your go comes after the re-test.",
+]
+
+
+def _now(**lines: str) -> list[str]:
+    """NOW with some lines replaced, by flag name without dashes (needs_you for --needs-you)."""
+    out = list(NOW)
+    for name, text in lines.items():
+        out[out.index("--" + name.replace("_", "-")) + 1] = text
+    return out
+
+
 class StreamTestBase(MarblesTestCase):
     def setUp(self) -> None:
         super().setUp()
@@ -111,12 +128,53 @@ class TestStreamCommands(StreamTestBase):
         err = self.refused("stream", "add", "risk", "--name", "Risk dial", "--goal", "Raise risk_mult in den-12")
         self.assertIn("plain-English check", err)
 
-    def test_now_is_checked_and_stamped(self) -> None:
-        self.refused("stream", "now", "five-minute", "Paper runs bundle 653aa928")
-        self.ok("stream", "now", "five-minute", "Paper trading started last night.")
+    def test_now_is_five_checked_lines_and_stamped(self) -> None:
+        err = self.refused("stream", "now", "five-minute", "Paper trading started last night.")
+        self.assertIn("five labelled lines", err)
+        self.assertIn("five labelled lines", self.refused("stream", "now", "five-minute", *NOW[:-2]))
+        err = self.refused("stream", "now", "five-minute", *_now(result="Paper runs bundle 653aa928"))
+        self.assertIn("Result: hashes", err)
+        long_line = " ".join(["word"] * 17)
+        self.assertIn("Next: 17 words", self.refused("stream", "now", "five-minute", *_now(next=long_line)))
+        fifteen = " ".join(["word"] * 15)
+        err = self.refused("stream", "now", "five-minute", *_now(now=fifteen, result=fifteen, blocking=fifteen, next=fifteen))
+        self.assertIn("in all", err)
+        self.ok("stream", "now", "five-minute", *NOW)
         stream = self.data()["streams"][0]
-        self.assertEqual(stream["now"], "Paper trading started last night.")
+        self.assertEqual(
+            stream["now_lines"],
+            [
+                ["Now", "paper trading v2 since 10 December."],
+                ["Result", "4 to 9 December, 31% a year above today's model at $40k."],
+                ["Blocking", "restarts lose some inputs for up to 2 hours."],
+                ["Next", "a week of paper trading, then a full re-test."],
+                ["Needs you", "nothing yet; your go comes after the re-test."],
+            ],
+        )
+        self.assertTrue(stream["now"].startswith("Now: paper trading"))
         self.assertTrue(stream["now_at"])
+        out = self.ok("stream", "show", "five-minute")
+        self.assertIn("\n  Blocking: restarts lose some inputs", out)
+
+    def test_older_free_text_now_still_shows(self) -> None:
+        from marbles import db
+
+        conn = db.connect()
+        try:
+            conn.execute("UPDATE streams SET now = 'Paper trading started.', now_at = '2026-12-01T00:00:00+00:00'")
+            conn.commit()
+        finally:
+            conn.close()
+        stream = self.data()["streams"][0]
+        self.assertIsNone(stream["now_lines"])
+        self.assertEqual(stream["now"], "Paper trading started.")
+        self.assertIn("marbles closed since): Paper trading started.", self.ok("stream", "show", "five-minute"))
+
+    def test_needs_you_line_up_to_twenty_words(self) -> None:
+        twenty = "Decide whether old close-everything commands re-run at each restart. If one exists, a restart closes every open position at once."
+        self.assertEqual(len(twenty.split()), 20)
+        self.ok("create", "Flatten commands at restart", "--needs-you", twenty)
+        self.assertIn("21 words", self.refused("create", "Another", "--needs-you", twenty + " Today."))
 
     def test_station_order_and_removal(self) -> None:
         self.ok("station", "add", "five-minute", "Paper trading", "--before", "stn-2")  # stn-3
@@ -290,7 +348,7 @@ class TestBoard(StreamTestBase):
         self.assertEqual(out_file.read_text().count("<!DOCTYPE html>"), 1)  # unchanged: not sent again
         os.environ["MARBLES_NO_PUBLISH"] = "1"  # no detached run from the CLI call
         try:
-            self.ok("stream", "now", "five-minute", "Something changed.")
+            self.ok("stream", "now", "five-minute", *NOW)
         finally:
             os.environ.pop("MARBLES_NO_PUBLISH")
         publish.publish("demo", only_if_changed=True)

@@ -416,6 +416,7 @@ class Board:
             "name": stream["name"],
             "goal": stream["goal"],
             "now": stream["now"],
+            "now_lines": plain.split_now(stream["now"]),
             "now_at": stream["now_at"],
             "closed_since_now": closed_since,
             "colour": stream["colour"] or PALETTE[index % len(PALETTE)],

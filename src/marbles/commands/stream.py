@@ -10,9 +10,18 @@ from __future__ import annotations
 
 import argparse
 
-from marbles import db, output, streams
+from marbles import db, output, plain, streams
 from marbles.commands._resolve import fail, parse_marble_in_project, resolve_project
 from marbles.ids import format_station_id, format_step_id
+
+# The five lines of "where we are", in plain.NOW_LINES order.
+NOW_FLAGS = (
+    ("--now", "line_now", "Now: the station, and what is under way."),
+    ("--result", "line_result", "Result: the latest measured result, with its numbers and the dates they cover; or 'none yet'."),
+    ("--blocking", "line_blocking", "Blocking: each thing in the way of the next station, with its effect; or 'nothing'."),
+    ("--next", "line_next", "Next: what happens next, in order; never a date or how long."),
+    ("--needs-you", "line_needs", "Needs you: what the human must do now; or 'nothing yet', and what comes to them later."),
+)
 
 _STEP_MARK = {"done": "done", "doing": "doing", "you": "NEEDS YOU", "wait": "waits", "next": "next", "dropped": "dropped"}
 
@@ -45,9 +54,13 @@ def _register_stream(subparsers: argparse._SubParsersAction) -> None:
     p.add_argument("key")
     p.set_defaults(func=_stream_show)
 
-    p = sub.add_parser("now", help="Rewrite 'where we are' (at most 45 words)")
+    p = sub.add_parser(
+        "now", help="Rewrite 'where we are': five labelled lines, at most 16 words each and 60 in all"
+    )
     p.add_argument("key")
-    p.add_argument("text")
+    p.add_argument("text", nargs="?", help=argparse.SUPPRESS)  # the old one-paragraph form: refused
+    for flag, dest, what in NOW_FLAGS:
+        p.add_argument(flag, dest=dest, metavar="<plain line>", help=what)
     p.set_defaults(func=_stream_now)
 
     p = sub.add_parser("update", help="Change a stream's name, goal, colour, status or order")
@@ -139,9 +152,15 @@ def render_stream(board: streams.Board, stream: dict) -> str:
         since = sum(
             1 for m in members if board.marbles[m]["closed_at"] and board.marbles[m]["closed_at"] > (stream["now_at"] or "")
         )
-        lines.append(f"Where we are (written {stream['now_at']}; {since} marbles closed since): {stream['now']}")
+        head = f"Where we are (written {stream['now_at']}; {since} marbles closed since):"
+        labelled = plain.split_now(stream["now"])
+        if labelled:
+            lines.append(head)
+            lines.extend(f"  {label}: {text}" for label, text in labelled)
+        else:
+            lines.append(f"{head} {stream['now']}")
     else:
-        lines.append("Where we are: (not written: `marbles stream now <key> \"...\"`)")
+        lines.append("Where we are: (not written: `marbles stream now <key> --now ... --needs-you ...`)")
     for st in board.stations:
         if st["stream_id"] != stream["rowid"]:
             continue
@@ -198,14 +217,21 @@ def _stream_now(args: argparse.Namespace) -> int:
     try:
         if streams.get_stream(conn, project, args.key) is None:
             return fail(f"stream {args.key!r} does not exist.")
-        err = streams.plain_error(conn, project, args.text, "now", "where we are")
-        if err:
-            return fail(err)
+        lines = [getattr(args, dest) for _, dest, _ in NOW_FLAGS]
+        if args.text is not None or any(line is None for line in lines):
+            return fail(
+                "'where we are' is five labelled lines: pass --now, --result, --blocking, --next and "
+                "--needs-you, each at most 16 plain words and 60 in all. Where there is nothing to say, "
+                "say so ('none yet', 'nothing')."
+            )
+        problems = plain.check_now(lines, streams.allowed_words(conn, project))
+        if problems:
+            return fail(plain.refusal("where we are", "now", problems))
         now = streams.now_iso()
         with conn:
             conn.execute(
                 "UPDATE streams SET now = ?, now_at = ?, updated_at = ? WHERE project = ? AND key = ?",
-                (args.text.strip(), now, now, project, args.key),
+                (plain.join_now(lines), now, now, project, args.key),
             )
     finally:
         conn.close()

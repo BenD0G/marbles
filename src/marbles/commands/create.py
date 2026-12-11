@@ -35,7 +35,7 @@ def register(subparsers: argparse._SubParsersAction) -> None:
         "--needs-you",
         dest="needs_you",
         metavar="<plain line>",
-        help="It needs the human: what they must do, in at most 15 plain words (shown on the board).",
+        help="It needs the human: the verb first, then what is at stake, in at most 20 plain words (shown on the board).",
     )
     parser.set_defaults(func=run)
 

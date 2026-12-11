@@ -20,11 +20,12 @@ import re
 LIMITS: dict[str, int] = {
     "name": 5,
     "goal": 25,
-    "now": 45,
+    "now": 60,  # all five lines of "where we are" together
+    "line": 16,  # one line of "where we are"
     "station": 5,
     "step": 10,
     "note": 15,
-    "needs": 15,
+    "needs": 20,
     "idea": 15,
     "why": 15,
 }
@@ -34,6 +35,7 @@ LABELS: dict[str, str] = {
     "name": "stream name",
     "goal": "goal",
     "now": "where we are",
+    "line": "line of where we are",
     "station": "station name",
     "step": "step",
     "note": "note",
@@ -41,6 +43,11 @@ LABELS: dict[str, str] = {
     "idea": "idea",
     "why": "reason",
 }
+
+# "Where we are" is five labelled lines, always all five and in this order, so
+# the human finds each answer in the same place. A line with nothing to say
+# says so ("none yet", "nothing"): a missing line reads as "not said".
+NOW_LINES = ("Now", "Result", "Blocking", "Next", "Needs you")
 
 # Acronyms plain enough to need no allowing.
 DEFAULT_WORDS = frozenset({"US", "UK", "EU", "OK", "UTC", "AM", "PM"})
@@ -100,6 +107,28 @@ def check(text: str, kind: str, allowed: frozenset[str] | set[str] = frozenset()
     )
     flag(_ACRONYM.findall(text), "acronyms")
     return problems
+
+
+def check_now(lines: list[str], allowed: frozenset[str] | set[str] = frozenset()) -> list[str]:
+    """Return the problems with the five lines of "where we are", in NOW_LINES order."""
+    problems = [f"{label}: {p}" for label, text in zip(NOW_LINES, lines) for p in check(text, "line", allowed)]
+    total = sum(len(text.split()) for text in lines)
+    if total > LIMITS["now"]:
+        problems.append(f"{total} words in all (the limit for where we are is {LIMITS['now']})")
+    return problems
+
+
+def join_now(lines: list[str]) -> str:
+    """The stored text of "where we are": one "Label: text" line each."""
+    return "\n".join(f"{label}: {' '.join(text.split())}" for label, text in zip(NOW_LINES, lines))
+
+
+def split_now(text: str | None) -> list[list[str]] | None:
+    """[[label, text], ...] for a "where we are" stored by `join_now`, else None (older free text)."""
+    parts = (text or "").splitlines()
+    if len(parts) != len(NOW_LINES) or not all(p.startswith(f"{label}: ") for label, p in zip(NOW_LINES, parts)):
+        return None
+    return [[label, p[len(label) + 2 :]] for label, p in zip(NOW_LINES, parts)]
 
 
 def refusal(field: str, kind: str, problems: list[str]) -> str:

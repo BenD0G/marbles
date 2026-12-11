@@ -165,10 +165,17 @@ with a few **steps** (plain text, optional note, order, and a state that is
 - `plain_words` is the project's allowlist for the plain-English check.
 
 Every plain field goes through `marbles.plain.check` on write: word limits
-(5 for names, 10 for a step, 15 for notes, needs and ideas, 25 for a goal,
-45 for where we are, sentences under 20), and no task ids, PR numbers, file
+(5 for names, 10 for a step, 15 for notes and ideas, 20 for a needs-you
+line, 25 for a goal, sentences under 20), and no task ids, PR numbers, file
 paths, code symbols, camel or Pascal case, hashes, letter-and-digit codes or
 acronyms outside the allowlist.
+
+"Where we are" is five labelled lines, stored as `Label: text` lines
+(`plain.NOW_LINES`: Now, Result, Blocking, Next, Needs you), each at most 16
+words and 60 in all, always all five. Readers tested on free paragraphs
+missed whether they were needed and what came next; fixed labels put each
+answer in the same place. The board shows them as a labelled list (older free
+text as a paragraph).
 
 `marbles board` renders the page (`board.html`, data inline as JSON). A
 project opts into publishing with `"board": {"publish": "<command>"}` in its

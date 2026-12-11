@@ -63,6 +63,11 @@ h3{font-size:17px}
 .goal{font:600 20px/1.35 "Inter Tight",sans-serif;margin:6px 0 4px;max-width:34em}
 .nowbox{margin:16px 0 26px;padding:14px 16px;background:var(--soft);border-radius:8px}
 .nowbox p{margin:0;max-width:40em}
+.nowlines{display:grid;grid-template-columns:max-content minmax(0,40em);gap:5px 16px;margin:0}
+.nowlines dt{font-weight:600;color:var(--mute)}
+.nowlines dt.you{color:var(--you)}
+.nowlines dd{margin:0}
+.nowlines dd::first-letter{text-transform:uppercase}
 .stamp{font-size:13px;color:var(--mute);margin-top:6px!important}
 .stamp.stale{color:var(--you)}
 .route{position:relative;padding-left:44px}
@@ -197,7 +202,10 @@ const detail = s => {
   let left = `<h2>${esc(s.name)}</h2><p class="goal">${esc(s.goal)}</p>`;
   if (s.now) {
     const stale = daysAgo(s.now_at) >= 3 || s.closed_since_now >= 5;
-    left += `<div class="nowbox"><p>${esc(s.now)}</p><p class="stamp${stale ? ' stale' : ''}">Written ${esc(ago(s.now_at))}${s.closed_since_now ? `; ${plural(s.closed_since_now, 'task')} finished since` : ''}.</p></div>`;
+    const body = s.now_lines
+      ? `<dl class="nowlines">${s.now_lines.map(([k, t]) => `<dt${k === 'Needs you' && !/^nothing/i.test(t) ? ' class="you"' : ''}>${esc(k)}</dt><dd>${esc(t)}</dd>`).join('')}</dl>`
+      : `<p>${esc(s.now)}</p>`;
+    left += `<div class="nowbox">${body}<p class="stamp${stale ? ' stale' : ''}">Written ${esc(ago(s.now_at))}${s.closed_since_now ? `; ${plural(s.closed_since_now, 'task')} finished since` : ''}.</p></div>`;
   } else {
     left += `<div class="nowbox"><p>Not written yet.</p></div>`;
   }

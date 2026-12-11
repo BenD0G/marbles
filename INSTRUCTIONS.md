@@ -48,9 +48,9 @@ Keep it that way:
 - **Stations and a stream's goal are agreed with the human.** Don't add,
   remove or rename a station, or start a stream, without their say.
 - **"Where we are" is the lead's.** The agent leading a stream rewrites it
-  (`marbles stream now <key> "..."`, at most 45 words) when the stream
-  reaches a new station and at every handover. The board shows how old it
-  is.
+  when the stream reaches a new station, when a result comes in and at
+  every handover. The board shows how old it is. See "Writing for the
+  human" below.
 
 **Plain English is checked.** Everything the board shows (stream name,
 goal, where we are; station names; steps and notes; needs-you lines;
@@ -59,6 +59,40 @@ task ids, file paths, code names, hashes or abbreviations. A refused line
 gets rewritten, not worked around. `marbles words add <word>` is only for a
 word the human uses (an acronym, a name). Marble titles and descriptions
 are for agents and stay technical.
+
+## Writing for the human
+
+The human runs the business. They know trading and its usual measures (a
+return in % a year is percent of equity a year, not compounding): don't
+explain those. They don't know this stream's detail or its internal names.
+
+**"Where we are" is five labelled lines**, each at most 16 words and 60 in
+all, always all five, so each answer is in the same place every time:
+
+```bash
+marbles stream now <key> \
+  --now "<the station, and what is under way>" \
+  --result "<the latest measured result: its numbers and the dates they cover; or none yet>" \
+  --blocking "<each thing in the way of the next station, with its effect; or nothing>" \
+  --next "<what happens next, in order; never a date or how long>" \
+  --needs-you "<what the human must do now; or nothing yet, and what comes to them later>"
+```
+
+Numbers, not adjectives. No hedging (maybe, likely, should, hopefully).
+Write only what your notes and the marbles say: no new dates, conditions or
+promises. An example, for an imagined stream:
+
+```
+Now: paper trading the funding model since 2 March.
+Result: 2 to 9 March, 6% a year above today's model at $40k.
+Blocking: funding rates arrive late after a restart, so its first hour trades blind.
+Next: fix the restart, a week more of paper trading, then your go.
+Needs you: nothing yet; the go for real money comes after that week.
+```
+
+**A needs-you line starts with the verb, then says what is at stake**, in
+at most 20 words: "Decide whether old close-everything commands re-run at
+each restart. If one exists, a restart closes all positions."
 
 ## Workflow
 
@@ -125,7 +159,8 @@ or add one afterwards with `marbles dep add <marble> <blocked-by>`.
 - **Needs the human: file it, don't block.** If something needs the human
   (a decision, a credential, a click in a console), create a marble whose
   description holds the full context, with `--needs-you "<what they must
-  do, at most 15 plain words>"` and `--step` if it belongs to a stream. It
+  do and what is at stake, at most 20 plain words>"` and `--step` if it
+  belongs to a stream. It
   appears under "Needs you" on the board (as "later" while other work
   blocks it). Move on to other work; close the marble when it's done.
 - **Ideas get a fate.** An idea the human should decide on (a direction,

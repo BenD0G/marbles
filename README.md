@@ -234,7 +234,7 @@ description, and what needs the human is a marble with `--needs-you`.
 |---|---|
 | `marbles stream add <key> --name <plain> --goal <plain>` | Start a stream (agree it with the human). |
 | `marbles stream list` / `stream show <key>` | Streams with progress; one stream's stations, steps, marbles, needs, ideas and unplaced follow-ups. |
-| `marbles stream now <key> "<text>"` | Rewrite "where we are" (the lead, at a new station and every handover). |
+| `marbles stream now <key> --now … --result … --blocking … --next … --needs-you …` | Rewrite "where we are": five labelled lines (the lead, at a new station, a new result and every handover). |
 | `marbles stream update <key> [--name] [--goal] [--colour] [--status active\|done\|dropped] [--position]` | Change a stream. |
 | `marbles station add <key> "<name>" [--before stn-N]` / `update stn-N` / `rm stn-N` | A stream's stages. |
 | `marbles step add stn-N "<text>" [--note] [--marble <id> ...]` / `update step-N` / `rm step-N` | A station's steps; `--state done\|dropped` only for a step with no marbles. |
