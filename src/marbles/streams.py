@@ -243,7 +243,8 @@ class Board:
             done_at_derived=done_at,
             closed=sum(1 for r in rows if r["status"] == "closed"),
             total=len(rows),
-            quiet_since=max((r["updated_at"] for r in doing), default=None),
+            # the last change anywhere in the step: a closed piece counts as movement
+            quiet_since=max((max(r["updated_at"], r["closed_at"] or "") for r in rows), default=None),
             yours_later=any(
                 r["needs_you"] and r["status"] != "closed" and not self.is_ready(m) for m, r in zip(members, rows)
             ),

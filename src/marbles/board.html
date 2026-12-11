@@ -21,7 +21,8 @@
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:"Inter Tight",Inter,system-ui,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
+h1,h2,h3{font-family:"Inter Tight",Inter,system-ui,sans-serif;letter-spacing:0;line-height:1.1;margin:0}
+h1{letter-spacing:-.02em}
 h1{font-size:clamp(32px,5vw,46px)}
 h2{font-size:22px}
 h3{font-size:17px}
@@ -223,14 +224,14 @@ const detail = s => {
   const lately = s.lately.length
     ? `<ul class="lately">${s.lately.map(x => `<li><time>${esc(day(x.at))}</time><span>${esc(x.text)}</span></li>`).join('')}</ul>`
     : `<p class="empty">Nothing in the last month.</p>`;
-  let side = `<section><h2>Needs you <span class="n ${s.needs.length ? 'you' : ''}">${s.needs.length}</span></h2>${needs}</section>
-    <section><h2>Ideas <span class="n">${s.ideas.length}</span></h2>${ideas}</section>
-    <section><h2>Lately</h2>${lately}</section>`;
+  let side = `<section><h2>Needs you <span class="n ${s.needs.length ? 'you' : ''}">${s.needs.length}</span></h2>${needs}</section>`;
   if (D.needs_loose.length) {
     const nowN = D.needs_loose.filter(x => x.ready).length;
     side += `<section><h2>Needs you, in no stream <span class="n ${nowN ? 'you' : ''}">${nowN}</span></h2>
     <ul class="items">${D.needs_loose.map(needLine).join('')}</ul></section>`;
   }
+  side += `<section><h2>Ideas <span class="n">${s.ideas.length}</span></h2>${ideas}</section>
+    <section><h2>Lately</h2>${lately}</section>`;
   if (D.unsorted.length) side += `<section><h2>Ideas, not yet sorted <span class="n">${D.unsorted.length}</span></h2>
     <ul class="items">${D.unsorted.map(ideaLine).join('')}</ul></section>`;
   return `<div style="--c:${c}">${left}</div><aside class="side" style="--c:${c}">${side}</aside>`;
