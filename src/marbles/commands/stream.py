@@ -163,8 +163,9 @@ def render_stream(board: streams.Board, stream: dict) -> str:
                 lines.append(f"      note: {sp['note']}")
             direct = ", ".join(board.mid(m) for m in sorted(sp["direct"])) or "(none)"
             lines.append(f"      marbles: {direct}  ({sp['closed']} of {sp['total']} closed, counting what they wait on)")
-            if sp["rolled"]:
-                lines.append("      waits on: " + ", ".join(board.mid(m) for m in sorted(sp["rolled"])))
+            open_rolled = sorted(m for m in sp["rolled"] if board.marbles[m]["status"] != "closed")
+            if open_rolled:
+                lines.append("      also counts (open, blocking its marbles): " + ", ".join(board.mid(m) for m in open_rolled))
     needs = board.needs_rows(board.stream_members(stream), ready=None)
     lines.append("")
     lines.append(

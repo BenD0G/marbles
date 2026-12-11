@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import sqlite3
 import sys
 import textwrap
 
@@ -202,6 +203,13 @@ class TestStepState(StreamTestBase):
         self.ok("step", "add", "stn-1", "Core work", "--marble", "demo-1")  # step-1
         self.ok("create", "Follow-up", "--blocked-by", "demo-1")  # demo-2: waits on a member, under no step
         self.assertEqual(self.data()["streams"][0]["loose"], 1)
+        self.assertIn("demo-2: Follow-up", self.ok("stream", "show", "five-minute"))
+        # one filed before the stream started was left out on purpose: the page doesn't count it
+        conn = sqlite3.connect(os.environ["MARBLES_DB"])
+        conn.execute("UPDATE streams SET created_at = '2999-01-01T00:00:00+00:00'")
+        conn.commit()
+        conn.close()
+        self.assertEqual(self.data()["streams"][0]["loose"], 0)
         self.assertIn("demo-2: Follow-up", self.ok("stream", "show", "five-minute"))
         self.ok("step", "add", "stn-1", "Old plan")  # step-2
         self.ok("step", "update", "step-2", "--state", "dropped")

@@ -276,14 +276,20 @@ class Board:
             out |= sp["direct"] | sp["rolled"]
         return out
 
-    def loose_followups(self, stream: dict) -> list[int]:
-        """Open marbles that wait on this stream's marbles but sit under no step."""
+    def loose_followups(self, stream: dict, newer_only: bool = False) -> list[int]:
+        """Open marbles that wait on this stream's marbles but sit under no step.
+
+        newer_only keeps those filed since the stream started: older ones were
+        there when it was mapped and left out on purpose.
+        """
         members = self.stream_members(stream)
         out = set()
         for m in members:
             for d in self.dependents.get(m, ()):
                 row = self.marbles.get(d)
                 if row and row["status"] != "closed" and d not in self.marble_steps:
+                    if newer_only and row["created_at"] < stream["created_at"]:
+                        continue
                     out.add(d)
         return sorted(out)
 
@@ -418,7 +424,7 @@ class Board:
             "later": self.needs_rows(members, ready=False),
             "ideas": self.stream_ideas(stream, recent_only=True),
             "lately": self.lately(stream),
-            "loose": len(self.loose_followups(stream)),
+            "loose": len(self.loose_followups(stream, newer_only=True)),
         }
 
     def data(self) -> dict:
